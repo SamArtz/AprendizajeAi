@@ -174,8 +174,8 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     }
   }
 
-  return <main aria-label="Asistente jurídico" className="flex h-dvh flex-col bg-[#eaf2ff] text-slate-900">
-    <header className="shrink-0 border-t-[3px] border-t-blue-600 border-b border-b-blue-100 bg-[#f2f7ff]">
+  return <main aria-label="Asistente jurídico" className="flex h-dvh flex-col bg-[#d7e7ff] text-slate-900">
+    <header className="shrink-0 border-t-[3px] border-t-blue-600 border-b border-b-blue-100 bg-[#e8f1ff]">
       <nav aria-label="Área privada" className="flex min-h-16 items-center gap-3 px-4 sm:gap-8 sm:px-7">
         <Link href="/" className="inline-flex items-center gap-2 font-bold tracking-tight text-blue-950 sm:text-lg">
           <span className="hidden rounded-lg bg-blue-950 p-2 text-white sm:inline-flex"><Layers size={17} aria-hidden="true" /></span>adaptia<span className="-ml-1.5 text-blue-600">.</span>
@@ -189,7 +189,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     </header>
 
     <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-1">
-      <aside aria-label="Herramientas de consulta" className="flex min-h-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-[#f2f7ff] px-3 py-2 md:flex-nowrap md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6">
+      <aside aria-label="Herramientas de consulta" className="flex min-h-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-[#e8f1ff] px-3 py-2 md:flex-nowrap md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6">
         {allowed && <button type="button" disabled={busy || loadingConversation} onClick={newConsultation} className={sidebarAction + " bg-blue-900 text-white hover:bg-blue-800"}>
           <Plus size={17} aria-hidden="true" />Nueva consulta
         </button>}
@@ -209,7 +209,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
 
       {allowed ? <section aria-label="Consultas jurídicas" className="flex min-h-0 min-w-0 flex-col">
         <div ref={transcript} className="min-h-0 overflow-y-auto overscroll-contain">
-          <div aria-live="polite" aria-relevant="additions text" className={exchanges.length || busy ? 'mx-auto max-w-6xl space-y-7 px-4 py-6 sm:px-8' : undefined}>
+          <div aria-live="polite" aria-relevant="additions text" className={exchanges.length || busy ? 'mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-8' : undefined}>
             {exchanges.map((exchange, index) => {
               const latest = index === exchanges.length - 1;
               return <article key={`${conversationId}-${index}`} ref={latest ? latestExchange : undefined}
@@ -219,7 +219,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                 </p>
                 <div className="space-y-3 rounded-2xl rounded-tl-sm border border-blue-100 bg-[#f6f9ff] p-4 shadow-sm shadow-blue-950/5 sm:p-5">
                   <h2 className="text-sm font-semibold text-blue-900">{exchange.reply.generated ? 'Explicación con IA' : 'Consulta documental'}</h2>
-                  <p className="whitespace-pre-wrap break-words text-base leading-7">{exchange.reply.answer}</p>
+                  <p className="whitespace-pre-wrap break-words text-[17px] leading-8 sm:text-lg">{exchange.reply.answer}</p>
                   <p className="text-xs leading-5 text-slate-600">{exchange.reply.notice}</p>
                   {exchange.reply.sources.length > 0 && <button
                     type="button"
@@ -240,11 +240,11 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
           </div>
         </div>
 
-        <div className={exchanges.length || busy ? 'mt-auto max-h-[55%] shrink-0 overflow-y-auto border-t border-blue-100 bg-[#edf5ff]' : 'my-auto min-h-0 overflow-y-auto'}>
-          <div className="mx-auto max-w-6xl px-4 py-4 sm:px-8 sm:py-6">
+        <div className={exchanges.length || busy ? 'mt-auto max-h-[55%] shrink-0 overflow-y-auto border-t border-blue-100 bg-[#e3eeff]' : 'my-auto min-h-0 overflow-y-auto'}>
+          <div className="mx-auto max-w-7xl px-4 py-4 sm:px-8 sm:py-6">
             {!exchanges.length && !busy && <div className={`mb-5 flex items-start gap-3 sm:gap-4 ${styles.messageEnter}`}>
               <span className="inline-flex shrink-0 rounded-xl bg-blue-100 p-2.5 text-blue-800 sm:p-3"><Scale size={22} aria-hidden="true" /></span>
-              <h1 className="self-center text-2xl font-semibold tracking-tight text-blue-950 sm:text-4xl">¿Qué necesitas investigar?</h1>
+              <h1 className="self-center text-2xl font-semibold tracking-tight text-blue-950 sm:text-[2.65rem]">¿Qué necesitas investigar?</h1>
             </div>}
             <form onSubmit={event => { event.preventDefault(); void send(); }}>
               {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
@@ -260,7 +260,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                     event.currentTarget.form?.requestSubmit();
                   }}
                   disabled={busy || loadingConversation} rows={3} placeholder="Escribe una pregunta o indica un artículo…"
-                  className="min-h-24 min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-base sm:min-h-28 leading-6 placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
+                  className="min-h-24 min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-[17px] sm:min-h-28 leading-7 placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
                 <button type="submit" disabled={busy || loadingConversation || question.trim().length < 3 || question.trim().length > LEGAL_QUESTION_LIMIT} aria-label="Enviar consulta" title="Enviar consulta (Enter)"
                   className="rounded-lg bg-blue-800 p-2.5 text-white hover:bg-blue-900 disabled:opacity-45">
                   <ArrowUp size={19} aria-hidden="true" />
@@ -321,7 +321,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                 <p className="font-medium text-blue-950">Pasajes citados</p>
                 {source.extracts.map(extract => <blockquote key={extract} className="break-words border-l-2 border-blue-200 pl-3">{extract}</blockquote>)}
               </div> : null}
-              <p className="whitespace-pre-wrap break-words border-t border-blue-100 px-4 py-3 text-sm leading-7">{source.texto}</p>
+              <p className="whitespace-pre-wrap break-words border-t border-blue-100 px-4 py-3 text-base leading-7">{source.texto}</p>
             </details>)}
           </>}
         </div>

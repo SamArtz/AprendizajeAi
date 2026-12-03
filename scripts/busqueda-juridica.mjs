@@ -280,8 +280,18 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
   const ambiguous = !scope.length && overall.references.some(article =>
     new Set(overall.rows.filter(row => row.articulo === article).map(row => row.documento_id)).size > 1);
   const missingReferences = overall.references.filter(article => !overall.rows.some(row => row.articulo === article));
+  // El Código usa «estado de gravidez». La consulta coloquial debe reservar
+  // la protección específica aunque las reglas generales de despido rankeen más alto.
+  const maternityDismissal = (!scope.length || scope.includes('codigo-trabajo'))
+    && /\b(?:despid\p{L}*|desped\p{L}*|despido|termin\p{L}*|indemniz\p{L}*)\b/iu.test(input)
+    && /\b(?:embaraz\p{L}*|gravidez|gestaci[oó]n|maternidad|post[ -]?natal)\b/iu.test(input);
+  const protection = maternityDismissal
+    ? (await rankLegalFragments(client, 'artículo 113', ['codigo-trabajo'], evidenceLimit)).rows
+    : [];
+  const missingProtection = maternityDismissal && !protection.length;
+  if (missingProtection) missingReferences.push('113');
   if (ambiguous || (exact && topics.length === 1)) {
-    return { matches: overall.rows, ambiguous, missingReferences, truncated: overall.truncated };
+    return { matches: protection.length ? [...new Map([...protection, ...overall.rows].map(row => [fragmentKey(row), row])).values()].slice(0, evidenceLimit) : overall.rows, ambiguous, missingReferences, missingProtection, truncated: overall.truncated };
   }
 
   const focused = [];
@@ -292,8 +302,8 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
     }
   }
   const { preferred, required } = await includeRelatedProvisions(client, overall.rows, input, evidenceLimit);
-  if (!focused.length && !preferred.length) {
-    return { matches: [], ambiguous, missingReferences, truncated: false };
+  if (!focused.length && !preferred.length && !protection.length) {
+    return { matches: [], ambiguous, missingReferences, missingProtection, truncated: false };
   }
 
   const focusedRows = focused.flatMap(result => result.rows);
@@ -308,6 +318,7 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
     if (!firstExact.has(key)) firstExact.set(key, row);
   }
   const ordered = [
+    ...protection,
     ...firstExact.values(),
     ...required,
     ...linked,
@@ -330,7 +341,7 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
   }
   const exactOmitted = exactRows.some(row => !matches.some(match => fragmentKey(match) === fragmentKey(row)));
   return {
-    matches, ambiguous, missingReferences: [...new Set(missingReferences)],
+    matches, ambiguous, missingReferences: [...new Set(missingReferences)], missingProtection,
     truncated: exact && (overall.truncated || exactOmitted || focused.some(result => result.references.length && result.truncated)),
   };
 }

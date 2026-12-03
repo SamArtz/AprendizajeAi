@@ -95,6 +95,10 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
     ...base, answer: 'Encontré ese número de artículo en más de una ley. Puedes precisar el nombre de la ley o el tema en tu próxima pregunta.',
     notice: 'Los fragmentos están identificados por documento.',
   };
+  if (result.missingProtection) return {
+    ...base, ...documentaryReply(),
+    notice: withGaps('Falta el artículo 113 del Código de Trabajo para determinar el efecto del despido durante el embarazo.'),
+  };
   if (matches.every(match => match.tipo === 'antecedente')) return {
     ...base, answer: 'Estos fragmentos pertenecen a un antecedente del Decreto 498, derogado por el artículo 61 del Decreto 426.',
     notice: 'Consulta documental histórica.',

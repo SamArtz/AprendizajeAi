@@ -185,3 +185,19 @@ test('prioritizes the professional scope and separate duties for a law firm form
  assert.ok(result.matches.slice(0,3).some(row=>row.id==='7-3'));
  assert.ok(result.matches.length<=16);
 });
+
+test('prioritizes the maternity protection and reports when the specific article is unavailable', async () => {
+  const general = { id: 'ct-55', articulo: '55', parte: 1, version: '1', documento_id: 'codigo-trabajo' };
+  const protection = { ...general, id: 'ct-113', articulo: '113' };
+  const question = '¿Qué pasa si quieren despedir a una empleada embarazada y pagarle la indemnización?';
+  for (const available of [true, false]) {
+    const client = { async query(sql, params) {
+      if (!sql.includes('WITH versiones')) return { rows: [] };
+      return { rows: params[1].includes('113') ? (available ? [protection] : []) : [general] };
+    } };
+    const result = await searchLegalCorpus(client, question);
+    assert.equal(result.missingProtection, !available);
+    assert.equal(result.matches[0].articulo, available ? '113' : '55');
+    assert.equal(result.missingReferences.includes('113'), !available);
+  }
+});
