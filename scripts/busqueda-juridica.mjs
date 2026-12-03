@@ -17,7 +17,7 @@ export function splitLegalQuestion(input) {
   const boundary = /\s*(?:[;!?¿]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|(?:por\s+)?cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe(?:mos)?|estamos\s+obligados|nombrar|designar)(?!\p{L}))/iu;
   const segments = input.trim().split(boundary)
     .map(segment => segment.replace(/^[¿¡,\s]+|[,:\s]+$/gu, ''))
-    .filter(segment => segment && !/^(?:fundamenta(?:me)?|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?(?:\s+(?:e|ex|exa|exac|exact|exact[oa]s?|aplicables|correspondientes|pertinentes))?[.?!…]*$/iu.test(segment));
+    .filter(segment => segment && !/^(?:fundamenta(?:me)?|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?(?:\s+(?:e|ex|exa|exac|exact|exact[oa]s?|aplicables|correspondientes|pertinentes))?(?:\s+(?:del\s+c[oó]digo\s+de\s+trabajo|de\s+la\s+ley(?:\s+aplicable)?|del\s+decreto\s+\d+))?[.?!…]*$/iu.test(segment));
   if (segments.length > 1 && /^(?:si|cuando|en (?:el|un) caso|f[ií]jate que|supongamos que|mira(?: este| el)? caso)\s/iu.test(segments[0])) {
     segments.splice(0, 2, `${segments[0]}, ${segments[1]}`);
   }

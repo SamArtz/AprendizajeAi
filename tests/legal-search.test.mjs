@@ -201,3 +201,9 @@ test('prioritizes the maternity protection and reports when the specific article
     assert.equal(result.missingReferences.includes('113'), !available);
   }
 });
+
+test('keeps the request for labor-law citations out of the answer sections', () => {
+  const question = '¿La pueden despedir si le pagan su indemnización completa y prestaciones, o el despido no tiene efecto aunque le paguen todo?';
+  assert.deepEqual(splitLegalQuestion(question + ' Fundamenta con los artículos del Código de Trabajo.'), [question.slice(1, -1)]);
+  assert.equal(splitLegalQuestion('¿Cuándo se paga? Cita el artículo 198 del Código de Trabajo.').length, 2);
+});
