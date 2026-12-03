@@ -50,3 +50,37 @@ export async function searchLibrary(client, input, documentId = 'codigo-trabajo'
     ORDER BY coincide_todo DESC,relevancia DESC,f.articulo,f.parte LIMIT 5`, [version.id, terms]);
   return { version, matches: result.rows, mode: 'texto' };
 }
+
+export async function searchLegalCorpus(client, input) {
+  const { references, terms } = parseLegalSearch(input.replace(/\bdecreto\s+(?:n[.º°o]*\s*)?\d+/giu, '').trim() || input);
+  const decree = input.match(/\bdecreto\s+(?:n[.º°o]*\s*)?(\d+)/iu)?.[1] ?? null;
+  const labor = /\bc[oó]digo\s+de\s+trabajo\b/iu.test(input);
+  const { rows } = await client.query(`WITH versiones AS (
+    SELECT DISTINCT ON (documento_id) id, documento_id, titulo, habilitada_consultas,
+      documento_original->'fuente'->>'tipo' AS tipo,
+      documento_original->'fuente'->>'archivo_pdf' AS archivo_pdf,
+      documento_original->'notas_legales' AS notas
+    FROM biblioteca_juridica.versiones
+    ORDER BY documento_id,id DESC
+  ), palabras AS (
+    SELECT plainto_tsquery('spanish',$1) AS todas
+  ), consulta AS (
+    SELECT todas, replace(todas::text,' & ',' | ')::tsquery AS alguna FROM palabras
+  )
+  SELECT f.id,f.articulo,f.parte,f.total_partes,f.texto,f.paginas_pdf,
+    v.id::text AS version,v.titulo,v.archivo_pdf,v.tipo,v.habilitada_consultas,v.notas
+  FROM versiones v JOIN biblioteca_juridica.fragmentos f ON f.version_id=v.id
+  CROSS JOIN consulta c
+  WHERE ($3::text IS NULL OR v.documento_id = 'lavado-de-activos-decreto-' || $3)
+    AND (NOT $4::boolean OR v.documento_id = 'codigo-trabajo')
+    AND (v.tipo IS DISTINCT FROM 'antecedente' OR $3::text IS NOT NULL)
+    AND ((cardinality($2::text[]) > 0 AND f.articulo = ANY($2))
+      OR (cardinality($2::text[]) = 0 AND to_tsvector('spanish',f.texto) @@ c.alguna))
+  ORDER BY array_position($2::text[],f.articulo),
+    (to_tsvector('spanish',f.texto) @@ c.todas) DESC,
+    ts_rank_cd(to_tsvector('spanish',f.texto),c.alguna,32) DESC,
+    v.documento_id,f.articulo,f.parte
+  LIMIT 8`, [terms, references, decree, labor]);
+  return { matches: rows, ambiguous: references.length > 0 && !decree && !labor
+    && new Set(rows.map(row => row.version)).size > 1 };
+}

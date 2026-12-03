@@ -16,7 +16,7 @@ const pool = new pg.Pool({
 try {
   const sql = await readFile(new URL('../sql/usuarios.sql', import.meta.url), 'utf8');
   await pool.query(sql);
-  console.log('Tablas de usuarios, sesiones y límites preparadas. No se modificó el contenido educativo.');
+  console.log('Tablas de usuarios, sesiones, límites y conversaciones jurídicas preparadas. No se modificó el contenido educativo.');
 } catch (error) {
   console.error('No se pudo preparar autenticación. Comprueba PostgreSQL, .env y los permisos del usuario. Código:', error.code ?? 'desconocido');
   process.exitCode = 1;

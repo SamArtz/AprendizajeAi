@@ -6,8 +6,9 @@ hay sesión. Usuarios no autorizados no pueden consultar el endpoint.
 
 ## Configuración inicial
 
-La biblioteca debe estar importada con `npm run db:juridica`. No se requieren
-tablas nuevas ni repetir esa importación.
+Ejecuta `npm run db:auth` para preparar la tabla de conversaciones. El comando
+puede repetirse y conserva los datos. La búsqueda usa los documentos ya
+importados mediante `npm run db:juridica` o `npm run db:juridica -- --lavado`.
 
 Añade a tu `.env`, conservando el resto:
 
@@ -34,8 +35,8 @@ al proveedor. Consulta `artículo 198`, `aguinaldo` o `vacaciones`.
    certificación de vigencia ni una habilitación pública de los documentos.
 4. Reinicia el servidor y abre `/chat-juridico` con la cuenta autorizada.
 
-La pregunta, hasta ocho fragmentos del mismo documento y sus notas legales
-(incluidas las referencias de inconstitucionalidad) se envían a OpenAI. Se solicita
+La pregunta, hasta tres preguntas previas de la misma conversación, hasta ocho
+fragmentos y sus notas legales se envían a OpenAI. Se solicita
 `store: false`; esto no equivale a un acuerdo de retención cero del proveedor.
 Usa casos ficticios y comprueba las condiciones de tratamiento antes de usar datos
 confidenciales. El cliente muestra las páginas del PDF, no inventa enlaces a una
@@ -43,10 +44,13 @@ URL oficial que todavía no se ha registrado.
 
 ## Alcance y controles
 
-- Piloto del Código de Trabajo; no cubre todas las leyes salvadoreñas.
-- Cada pregunta se procesa de forma independiente mediante búsqueda textual.
-- Conversación solo en memoria de la página: al recargar se pierde. No hay
-  historial sincronizado ni expedientes privados en PostgreSQL todavía.
+- La búsqueda textual consulta la última versión importada de cada ley. Las
+  referencias a artículos conservan el nombre del documento. Si coincide el
+  número en varias leyes, puedes precisar la ley o el tema en la pregunta.
+- Los antecedentes se recuperan al mencionar el número de decreto y se
+  muestran en modo documental.
+- Las conversaciones se guardan en PostgreSQL por cuenta. El historial permite
+  reabrirlas y eliminarlas. Una nueva consulta inicia otro hilo.
 - El servidor exige sesión, correo autorizado y origen válido; limita a diez
   consultas por cuenta cada quince minutos y acota cuerpo, longitud y respuesta.
 - El proveedor debe devolver fuentes presentes en los fragmentos suministrados.

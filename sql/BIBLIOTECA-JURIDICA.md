@@ -87,8 +87,8 @@ npm run db:juridica -- --lavado --validar
 npm run db:juridica -- --lavado
 ```
 
-En el asistente jurídico, selecciona «Ley Especial de Lavado de Activos ·
-Decreto 426» para consultar esa ley. Cada cita indica el documento, el artículo
+El asistente busca en los documentos importados. En una referencia como
+«artículo 61 del Decreto 426», el número de decreto acota la búsqueda. Cada cita indica el documento, el artículo
 y la página del PDF original (LN7 para el Decreto 426). Los antecedentes tienen
 su propio PDF y numeración. La importación registra los datos del Diario
 Oficial y el SHA-256 de cada PDF entregado. El catálogo también incluye el Código

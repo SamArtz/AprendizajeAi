@@ -20,4 +20,13 @@ CREATE TABLE IF NOT EXISTS public.auth_limites (
   intentos INTEGER NOT NULL,
   reinicia_en TIMESTAMPTZ NOT NULL
 );
+CREATE TABLE IF NOT EXISTS public.conversaciones_juridicas (
+  id UUID PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES public.usuarios(id) ON DELETE CASCADE,
+  titulo TEXT NOT NULL,
+  turnos JSONB NOT NULL,
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS conversaciones_juridicas_usuario_idx
+  ON public.conversaciones_juridicas(usuario_id, actualizado_en DESC);
 COMMIT;
