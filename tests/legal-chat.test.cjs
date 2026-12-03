@@ -19,8 +19,11 @@ test('pilot is closed by default and pending documents need explicit test activa
 test('request validation rejects oversized bodies and malformed questions',async()=>{
  const request=body=>new Request('https://adaptia.test/api/chat-juridico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal(await readLegalQuestion(request({question:'aguinaldo'})),'aguinaldo');
- for(const question of ['', 'a', 'x'.repeat(501),42,null]) assert.equal(await readLegalQuestion(request({question})),null);
- assert.equal(await readLegalQuestion(request({question:'valid',padding:'x'.repeat(5000)})),null);
+ const longerQuestion = '¿Cómo se aplica la norma? '.repeat(25).trim() + ' Fundamenta con los artículos exactos.';
+ assert.ok(longerQuestion.length > 500);
+ assert.equal(await readLegalQuestion(request({question:longerQuestion})),longerQuestion);
+ for(const question of ['', 'a', 'x'.repeat(2001),42,null]) assert.equal(await readLegalQuestion(request({question})),null);
+ assert.equal(await readLegalQuestion(request({question:'valid',padding:'x'.repeat(17000)})),null);
 });
 const source={id:'ct:198:1',articulo:'198',parte:1,total_partes:1,texto:'Texto del compendio.',paginas_pdf:[46]};
 const point = (overrides = {}) => ({
@@ -118,4 +121,23 @@ test('documentary fallback shows original passages by topic and flags unmatched 
  assert.match(result.answer,/«El pago del aguinaldo se efectuará en diciembre\.»/);
  assert.match(result.answer,/No encontré un pasaje claramente relacionado/);
  assert.deepEqual(result.sources.find(entry=>entry.id==='otro').extracts,[matches[1].texto]);
+});
+
+
+test('renders short public headings and groups references without showing internal passage IDs', async()=>{
+ const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='unit-test-placeholder';
+ try {
+  const sources=[{...source,titulo:'Código de Trabajo'},{...source,id:'otra-parte',titulo:'Código de Trabajo',parte:2,paginas_pdf:[47]}];
+  const topics=['¿Qué dice el artículo 198 en esta situación que requiere revisar el caso entero?','¿Qué queda por confirmar?'];
+  const result=await generateLegalAnswer('Consulta extensa',sources,[],async()=>response({puntos:[
+   point({titulo:'Plazo (F1P1)',respuesta:'Según el artículo 198 (F1P1, F2P1).',evidencia:['F1P1','F2P1']}),
+   point({numero:2,titulo:'Datos pendientes',respuesta:'',evidencia:[],faltante:'Falta la fecha [F2P1].'}),
+  ]}),[],{topics});
+  assert.doesNotMatch(result.answer,/F\d+P\d+/u);
+  assert.doesNotMatch(result.answer,/situación que requiere revisar/u);
+  assert.match(result.answer,/1\. Plazo/);
+  assert.match(result.answer,/Código de Trabajo, art\. 198 \(pp\. 46, 47\)/);
+  assert.match(result.answer,/2\. Datos pendientes/);
+  assert.match(result.answer,/Falta la fecha\./);
+ } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
 });

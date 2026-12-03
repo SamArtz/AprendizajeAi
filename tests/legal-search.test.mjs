@@ -110,3 +110,38 @@ test('PEP queries reserve both parts of the status and service-denial provisions
   const { matches } = await searchLegalCorpus(client, question);
   assert.deepEqual(matches.slice(0, 4).map(row => row.id), required.map(row => row.id));
 });
+
+
+test('keeps a long PEP query and treats citation directions as formatting', () => {
+  const question = 'Si un exministro de Estado dejó su cargo hace tres años y su hermano solicita abrir una cuenta bancaria, pero durante la debida diligencia el banco encuentra noticias periodísticas que lo vinculan con investigaciones patrimoniales, ¿sigue aplicándose el régimen de Persona Expuesta Políticamente (PEP) al exfuncionario y a su hermano, qué tipo de debida diligencia exige la ley y puede el banco negar automáticamente el servicio basándose únicamente en esas noticias?';
+  for (const ending of ['Fundamenta con los artículos exactos.', 'Fundamenta con los artículos exa']) {
+    const complete = question + ' ' + ending;
+    assert.equal(splitLegalQuestion(complete).length, 3);
+    assert.ok(splitLegalQuestion(complete).every(topic => !topic.includes('Fundamenta')));
+    assert.ok(parseLegalSearch(complete).terms.includes('noticias'));
+  }
+  assert.deepEqual(splitLegalQuestion('¿Cuándo se paga? Cita los artículos exactos.'), ['Cuándo se paga']);
+  assert.ok(splitLegalQuestion('¿Cuándo se paga? Cita el artículo 198.').some(topic => topic.includes('198')));
+});
+
+
+test('preserves the applicable retention, confidentiality, infractions and criminal provisions', async () => {
+  const question = 'Si el empleado de un banco avisa a un cliente que la UIF solicitó información sobre sus cuentas, y además el banco elimina registros de transacciones de hace 8 años: ¿por cuánto tiempo debe conservar registros, qué infracción administrativa comete y qué pena de prisión enfrenta el empleado? Fundamenta con artículos exactos.';
+  assert.equal(splitLegalQuestion(question).length, 3);
+  const fragment = (articulo, parte) => ({
+    version: '2', documento_id: 'lavado-de-activos-decreto-426', id: `${articulo}-${parte}`, articulo, parte,
+  });
+  const baseline = [fragment('15', 2), fragment('42', 1), fragment('40', 1)];
+  const expected = [
+    fragment('26', 1), fragment('26', 2), fragment('32', 2), fragment('28', 1),
+    fragment('32', 1), fragment('44', 1), fragment('44', 2),
+  ];
+  const client = { async query(sql, params) {
+    if (sql.includes('WITH versiones AS')) return { rows: baseline };
+    if (sql.includes('CROSS JOIN LATERAL')) return { rows: [] };
+    assert.deepEqual(JSON.parse(params[0]).map(({articulo, parte}) => `${articulo}-${parte}`), expected.map(row => row.id));
+    return { rows: expected };
+  } };
+  const { matches } = await searchLegalCorpus(client, question);
+  assert.deepEqual(matches.slice(0, expected.length).map(row => row.id), expected.map(row => row.id));
+});

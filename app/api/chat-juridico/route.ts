@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '../../../lib/auth';
 import { getPool } from '../../../lib/db';
+import { LEGAL_QUESTION_LIMIT } from '../../../lib/legal-limits';
 import { checkOrigin, isRateLimited } from '../../../lib/auth-request';
 import {
   canUseLegalChat, canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer, buildDocumentaryAnswer,
@@ -65,7 +66,7 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   const lastQuestion = previousQuestions.at(-1);
   const contextual = lastQuestion && /^(?:¿\s*)?(?:y\b|entonces\b|en ese caso\b)/iu.test(question);
   const searchText = contextual && !/\bart(?:[íi]culos?|\.)?\s*\d/iu.test(lastQuestion)
-    ? `${question} ${lastQuestion}`.slice(0, 500) : question;
+    ? `${question} ${lastQuestion}` : question;
   const topics = splitLegalQuestion(question);
   const result = await searchLegalCorpus(pool, searchText, documentId, topics);
   const matches: Match[] = result.matches;
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
     const user = await legalAccount();
     if (user instanceof Response) return user;
     const query = await readLegalQuery(request);
-    if (!query) return json({ error: 'Escribe una consulta válida de entre 3 y 500 caracteres.' }, 400);
+    if (!query) return json({ error: `Escribe una consulta válida de entre 3 y ${LEGAL_QUESTION_LIMIT} caracteres.` }, 400);
     const { question, documentId, conversationId } = query;
     const pool = getPool();
     let previousQuestions: string[] = [];

@@ -1,0 +1,1 @@
+export const LEGAL_QUESTION_LIMIT = 2000;

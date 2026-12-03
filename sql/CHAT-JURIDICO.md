@@ -59,7 +59,8 @@ URL oficial que todavía no se ha registrado.
 - Las conversaciones se guardan en PostgreSQL por cuenta. El historial permite
   reabrirlas y eliminarlas. Una nueva consulta inicia otro hilo.
 - El servidor exige sesión, correo autorizado y origen válido; limita a diez
-  consultas por cuenta cada quince minutos y acota cuerpo, longitud y respuesta.
+  consultas por cuenta cada quince minutos y admite hasta 2.000 caracteres por
+  consulta. El campo avisa al exceder ese límite y conserva el texto pegado.
 - El proveedor selecciona identificadores de pasajes y el servidor toma la cita
   del texto original. Si falla la generación o se invalida toda la explicación,
   el chat muestra pasajes pertinentes por apartado en modo documental.

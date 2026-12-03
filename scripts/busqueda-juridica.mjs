@@ -1,7 +1,7 @@
 // Búsqueda interna de diagnóstico. No habilita documentos ni genera asesoría.
 export function parseLegalSearch(input) {
   const query = input.trim();
-  if (!query || query.length > 500) throw new Error('Escribe una búsqueda de entre 1 y 500 caracteres.');
+  if (!query || query.length > 4001) throw new Error('Escribe una búsqueda de entre 1 y 4001 caracteres.');
   // Reconoce la referencia dentro de una pregunta, no solo como comando aislado.
   const references = [...query.matchAll(/\b(?:(?:art[íi]culos|arts\.?)\s*\d+(?:\s*-\s*[a-z])?(?:(?:\s*,\s*|\s+(?:y|e|o)\s+)\d+(?:\s*-\s*[a-z])?)*|(?:art[íi]culo|art\.?)\s*\d+(?:\s*-\s*[a-z])?)/giu)]
     .flatMap(match => (match[0].match(/\d+(?:\s*-\s*[a-z])?/giu) ?? [])
@@ -14,14 +14,14 @@ export function parseLegalSearch(input) {
   return { references: [...new Set(references)], terms };
 }
 export function splitLegalQuestion(input) {
-  const boundary = /\s*(?:[;!?]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe)(?!\p{L}))/iu;
+  const boundary = /\s*(?:[;!?¿]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|(?:por\s+)?cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe)(?!\p{L}))/iu;
   const segments = input.trim().split(boundary)
-    .map(segment => segment.replace(/^[¿¡,\s]+|[,\s]+$/gu, ''))
-    .filter(segment => segment && !/^(?:fundamenta|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?\s+(?:exactos|aplicables|correspondientes)\.?$/iu.test(segment));
+    .map(segment => segment.replace(/^[¿¡,\s]+|[,:\s]+$/gu, ''))
+    .filter(segment => segment && !/^(?:fundamenta(?:me)?|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?(?:\s+(?:e|ex|exa|exac|exact|exact[oa]s?|aplicables|correspondientes|pertinentes))?[.?!…]*$/iu.test(segment));
   if (segments.length > 1 && /^(?:si|cuando|en (?:el|un) caso)\s/iu.test(segments[0])) {
     segments.splice(0, 2, `${segments[0]}, ${segments[1]}`);
   }
-  if (segments.length <= 1) return [input.trim()];
+  if (segments.length <= 1) return segments.length ? segments : [input.trim()];
   // Conserva el texto restante cuando se supera el número de apartados.
   return [...segments.slice(0, 5), segments.slice(5).join('; ')].filter(Boolean);
 }
@@ -92,7 +92,7 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
     row.documento_id === 'lavado-de-activos-decreto-426' && ['10', '15', '19', '20'].includes(row.articulo));
   if (pepAnchor) {
     const { version } = pepAnchor;
-    links.set(key(pepAnchor), [
+    links.set(key(pepAnchor), [...(links.get(key(pepAnchor)) ?? []),
       { version, articulo: '19', parte: 1 },
       { version, articulo: '19', parte: 2 },
       { version, articulo: '10', parte: 1 },
@@ -111,6 +111,27 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
       { version, articulo: '24', parte: 1 },
     ]);
   }
+  const registers = /\b(?:conserv\p{L}*|guard\p{L}*|elimin\p{L}*|destru\p{L}*)\b/iu.test(input)
+    && /\b(?:registros?|transacciones|documentaci[oó]n)\b/iu.test(input);
+  const disclosure = /\b(?:avis\p{L}*|revel\p{L}*|divulg\p{L}*|confidencial\p{L}*)\b/iu.test(input)
+    && /\b(?:UIF|informaci[oó]n|requerimientos?)\b/iu.test(input);
+  const recordsAnchor = (registers || disclosure) && ranked.find(row =>
+    row.documento_id === 'lavado-de-activos-decreto-426');
+  if (recordsAnchor) {
+    const { version } = recordsAnchor;
+    const records = registers ? [
+      { version, articulo: '26', parte: 1 },
+      { version, articulo: '26', parte: 2 },
+      { version, articulo: '32', parte: 2 },
+    ] : [];
+    const confidential = disclosure ? [
+      { version, articulo: '28', parte: 1 },
+      { version, articulo: '32', parte: 1 },
+      { version, articulo: '44', parte: 1 },
+      { version, articulo: '44', parte: 2 },
+    ] : [];
+    links.set(key(recordsAnchor), [...(links.get(key(recordsAnchor)) ?? []), ...records, ...confidential]);
+  }
   if (!links.size) return { preferred: ranked, required: [] };
 
   const { rows } = await client.query(`SELECT f.id,f.articulo,f.parte,f.total_partes,f.texto,f.paginas_pdf,
@@ -127,7 +148,8 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
     });
   }
   const required = [...(professionalAnchor ? linkedFragments(professionalAnchor) : []),
-    ...(pepAnchor ? linkedFragments(pepAnchor) : [])];
+    ...(pepAnchor ? linkedFragments(pepAnchor) : []),
+    ...(recordsAnchor ? linkedFragments(recordsAnchor) : [])];
   const expanded = [...required, ...ranked.flatMap(row => [row, ...linkedFragments(row)])];
   const seen = new Set();
   const preferred = expanded.filter(row => {

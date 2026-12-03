@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUp, ArrowUpRight, BookOpen, FileText, History, Layers, LoaderCircle, Plus, Scale, Trash2, X } from 'lucide-react';
 import type { LegalReply } from '../lib/legal-chat';
+import { LEGAL_QUESTION_LIMIT } from '../lib/legal-limits';
 import AuthNav from './auth-nav';
 
 type LegalDocument = { id: string; titulo: string; edicion: string; archivo_pdf?: string | null };
@@ -123,7 +124,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
 
   async function send(value = question) {
     const text = value.trim();
-    if (loadingConversation || controller.current || text.length < 3 || text.length > 500) return;
+    if (loadingConversation || controller.current || text.length < 3 || text.length > LEGAL_QUESTION_LIMIT) return;
     const request = new AbortController();
     controller.current = request;
     setQuestion(text);
@@ -220,12 +221,15 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
             </div>}
             <form onSubmit={event => { event.preventDefault(); void send(); }}>
               {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+              {question.trim().length > LEGAL_QUESTION_LIMIT && <p role="status" className="mb-2 text-sm text-red-800">
+                La consulta supera los {LEGAL_QUESTION_LIMIT} caracteres. Puedes editarla antes de enviarla.
+              </p>}
               <label htmlFor="legal-question" className="sr-only">Pregunta jurídica</label>
               <div className="flex items-end gap-3 rounded-2xl border border-blue-200 bg-white p-3 shadow-sm shadow-blue-950/5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
                 <textarea ref={input} id="legal-question" value={question} onChange={event => setQuestion(event.target.value)}
-                  disabled={busy || loadingConversation} maxLength={500} rows={2} placeholder="Escribe una pregunta o indica un artículo…"
+                  disabled={busy || loadingConversation} rows={2} placeholder="Escribe una pregunta o indica un artículo…"
                   className="min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-base leading-6 placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
-                <button type="submit" disabled={busy || loadingConversation || question.trim().length < 3} aria-label="Enviar consulta"
+                <button type="submit" disabled={busy || loadingConversation || question.trim().length < 3 || question.trim().length > LEGAL_QUESTION_LIMIT} aria-label="Enviar consulta"
                   className="rounded-lg bg-blue-800 p-2.5 text-white hover:bg-blue-900 disabled:opacity-45">
                   <ArrowUp size={19} aria-hidden="true" />
                 </button>
@@ -235,7 +239,9 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                   <summary>Privacidad de las consultas</summary>
                   <p className="mt-1">Tu historial se guarda en tu cuenta. Si la IA está activada, se envían a OpenAI la consulta, preguntas recientes de esta conversación y los fragmentos recuperados. Usa casos ficticios, sin datos de clientes.</p>
                 </details>
-                <span className="shrink-0 tabular-nums">{question.length}/500</span>
+                <span className={`shrink-0 tabular-nums ${question.trim().length > LEGAL_QUESTION_LIMIT ? 'font-semibold text-red-800' : ''}`}>
+                  {question.trim().length}/{LEGAL_QUESTION_LIMIT}
+                </span>
               </div>
             </form>
             {!exchanges.length && !busy && <div className="mt-5 grid gap-2 sm:grid-cols-3" aria-label="Ejemplos de consulta">
