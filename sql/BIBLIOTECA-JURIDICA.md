@@ -1,9 +1,8 @@
 # Biblioteca jurídica de prueba
 
-Este primer importador admite únicamente el Código de Trabajo del compendio CNJ
-2025 previamente separado y fragmentado. No certifica vigencia ni alimenta un
-chat. El estado pendiente y la deshabilitación para consultas se imponen también
-en PostgreSQL; su habilitación futura requiere una migración deliberada.
+El importador carga documentos por separado y conserva sus versiones. PostgreSQL
+registra cada versión como pendiente de revisión. El piloto permite búsqueda
+documental y la generación con IA sigue sujeta a su configuración.
 
 Desde la raíz del proyecto, conserva estos dos archivos locales:
 
@@ -75,3 +74,22 @@ interpretación jurídica de preguntas. Coincidencias parciales pueden ser irrel
 la ausencia de resultados no demuestra ausencia de una norma. Las notas legales
 están conservadas en la versión, pero aún no forman parte de esta búsqueda: no
 usar los resultados como respuesta jurídica vigente.
+
+## Ley especial de lavado de activos
+
+El Decreto 426 (Diario Oficial n.º 190, tomo 449, del 9 de octubre de 2025) se
+carga como documento propio. El artículo 61 contiene la derogatoria de la ley
+del Decreto 498. Los decretos 568, 749, 774, 777, 104 y 844 se incorporan como
+antecedentes históricos independientes y se consultan en modo documental.
+
+```sh
+npm run db:juridica -- --lavado --validar
+npm run db:juridica -- --lavado
+```
+
+En el asistente jurídico, selecciona «Ley Especial de Lavado de Activos ·
+Decreto 426» para consultar esa ley. Cada cita indica el documento, el artículo
+y la página del PDF original (LN7 para el Decreto 426). Los antecedentes tienen
+su propio PDF y numeración. La importación registra los datos del Diario
+Oficial y el SHA-256 de cada PDF entregado. El catálogo también incluye el Código
+de Trabajo si ya se importó en la misma base.

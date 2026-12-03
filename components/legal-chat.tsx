@@ -6,12 +6,17 @@ import { ArrowUp, ArrowUpRight, BookOpen, FileText, Layers, LoaderCircle, Plus, 
 import type { LegalReply } from '../lib/legal-chat';
 import AuthNav from './auth-nav';
 
-type Exchange = { question: string; reply: LegalReply };
-type Panel = { kind: 'library' } | { kind: 'sources'; reply: LegalReply };
+type LegalDocument = { id: string; titulo: string; edicion: string; archivo_pdf?: string | null };
+type Exchange = { question: string; document: LegalDocument; reply: LegalReply };
+type Panel = { kind: 'library' } | { kind: 'sources'; document: LegalDocument; reply: LegalReply };
 const examples = ['¿Cómo se calcula el aguinaldo?', 'Vacaciones anuales', 'Artículo 198'];
 const sidebarAction = 'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50';
 
-export default function LegalChat({ allowed }: { allowed: boolean }) {
+const defaultDocument = { id: 'codigo-trabajo', titulo: 'Código de Trabajo de El Salvador', edicion: '2025' };
+
+export default function LegalChat({ allowed, documents }: { allowed: boolean; documents: LegalDocument[] }) {
+  const [documentId, setDocumentId] = useState(documents.find(entry => entry.id === defaultDocument.id)?.id ?? documents[0]?.id ?? defaultDocument.id);
+  const document = documents.find(entry => entry.id === documentId) ?? defaultDocument;
   const [question, setQuestion] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [busy, setBusy] = useState(false);
@@ -55,12 +60,12 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
       const response = await fetch('/api/chat-juridico', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: text }),
+        body: JSON.stringify({ question: text, documentId: document.id }),
         signal: request.signal,
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo completar la consulta.');
-      setExchanges(previous => [...previous, { question: text, reply: data }]);
+      setExchanges(previous => [...previous, { question: text, document, reply: data }]);
       setQuestion('');
     } catch (e) {
       if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'No se pudo conectar.');
@@ -95,8 +100,8 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
           <BookOpen size={17} aria-hidden="true" />Biblioteca
         </button>
         <div className="mt-4 hidden rounded-xl border border-blue-100 bg-blue-50/80 p-3.5 md:block">
-          <p className="text-sm font-semibold text-blue-950">Código de Trabajo</p>
-          <p className="mt-1 text-xs leading-5 text-slate-600">Compendio CNJ · edición 2025</p>
+          <p className="text-sm font-semibold text-blue-950">Documentos jurídicos</p>
+          <p className="mt-1 text-xs leading-5 text-slate-600">{allowed && documents.length > 0 ? document.titulo : 'Biblioteca de Adaptia'}</p>
           <p className="mt-3 border-t border-blue-100 pt-3 text-xs font-medium leading-5 text-blue-800">Biblioteca pendiente de revisión</p>
         </div>
       </aside>
@@ -110,11 +115,12 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
               </p>
               <div className="space-y-3 rounded-2xl rounded-tl-sm border border-blue-100 bg-white p-4 shadow-sm shadow-blue-950/5 sm:p-5">
                 <h2 className="text-sm font-semibold text-blue-900">{exchange.reply.generated ? 'Explicación con IA' : 'Consulta documental'}</h2>
+                <p className="text-xs font-medium text-blue-800">{exchange.document.titulo}</p>
                 <p className="whitespace-pre-wrap break-words text-[15px] leading-7">{exchange.reply.answer}</p>
                 <p className="text-xs leading-5 text-slate-600">{exchange.reply.notice}</p>
                 {exchange.reply.sources.length > 0 && <button
                   type="button"
-                  onClick={() => openPanel({ kind: 'sources', reply: exchange.reply })}
+                  onClick={() => openPanel({ kind: 'sources', document: exchange.document, reply: exchange.reply })}
                   className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-100"
                 >
                   <FileText size={15} aria-hidden="true" />Ver fuentes ({exchange.reply.sources.length})
@@ -132,11 +138,18 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
             {!exchanges.length && !busy && <div className="mb-5 flex items-start gap-3 sm:gap-4">
               <span className="inline-flex shrink-0 rounded-xl bg-blue-100 p-2.5 text-blue-800 sm:p-3"><Scale size={22} aria-hidden="true" /></span>
               <div><h1 className="text-2xl font-semibold tracking-tight text-blue-950 sm:text-4xl">¿Qué necesitas investigar?</h1>
-              <p className="mt-1.5 text-sm leading-5 text-slate-600">Código de Trabajo de El Salvador</p></div>
+              <p className="mt-1.5 text-sm leading-5 text-slate-600">{document.titulo}</p></div>
             </div>}
             <form onSubmit={event => { event.preventDefault(); void send(); }}>
               {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-              <label htmlFor="legal-question" className="sr-only">Pregunta sobre el Código de Trabajo</label>
+              {documents.length > 1 && <div className="mb-2 flex items-center gap-2 text-xs font-medium text-blue-950">
+                <label htmlFor="legal-document">Documento</label>
+                <select id="legal-document" value={document.id} onChange={event => setDocumentId(event.target.value)} disabled={busy}
+                  className="min-w-0 rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm">
+                  {documents.map(entry => <option key={entry.id} value={entry.id}>{entry.titulo}</option>)}
+                </select>
+              </div>}
+              <label htmlFor="legal-question" className="sr-only">Pregunta sobre el documento seleccionado</label>
               <div className="flex items-end gap-3 rounded-2xl border border-blue-200 bg-white p-3 shadow-sm shadow-blue-950/5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
                 <textarea ref={input} id="legal-question" value={question} onChange={event => setQuestion(event.target.value)}
                   disabled={busy} maxLength={500} rows={2} placeholder="Escribe una pregunta o indica un artículo…"
@@ -154,7 +167,7 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
                 <span className="shrink-0 tabular-nums">{question.length}/500</span>
               </div>
             </form>
-            {!exchanges.length && !busy && <div className="mt-5 grid gap-2 sm:grid-cols-3" aria-label="Ejemplos de consulta">
+            {!exchanges.length && !busy && document.id === defaultDocument.id && <div className="mt-5 grid gap-2 sm:grid-cols-3" aria-label="Ejemplos de consulta">
               {examples.map(example => <button key={example} type="button" onClick={() => void send(example)}
                 className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-blue-100 bg-white px-3 py-2.5 text-left text-sm text-blue-900 transition-colors hover:border-blue-300 hover:bg-blue-50">
                 {example}<ArrowUpRight size={15} className="shrink-0 text-blue-600" aria-hidden="true" />
@@ -173,7 +186,7 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
         <header className="flex items-start justify-between gap-4 border-b border-blue-100 bg-white px-5 py-4 sm:px-6">
           <div>
             <h2 id="legal-panel-title" className="text-xl font-semibold tracking-tight text-blue-950">{panel.kind === 'library' ? 'Biblioteca' : 'Fuentes de la consulta'}</h2>
-            {panel.kind === 'sources' && <p className="mt-1 break-all text-xs text-slate-600">Versión {panel.reply.version}</p>}
+            {panel.kind === 'sources' && <p className="mt-1 break-all text-xs text-slate-600">{panel.document.titulo} · versión {panel.reply.version}</p>}
           </div>
           <form method="dialog">
             <button aria-label="Cerrar panel" className="rounded-md p-2 text-blue-900 hover:bg-blue-50"><X size={19} aria-hidden="true" /></button>
@@ -181,15 +194,19 @@ export default function LegalChat({ allowed }: { allowed: boolean }) {
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           {panel.kind === 'library' ? <>
-            <h3 className="font-semibold text-blue-950">Código de Trabajo de El Salvador</h3>
-            <p className="text-sm text-slate-700">Compendio CNJ · edición 2025</p>
+            {allowed && documents.length > 0 && <ul className="space-y-2">
+              {documents.map(entry => <li key={entry.id} className="rounded-xl border border-blue-100 bg-white p-3">
+                <p className="font-semibold text-blue-950">{entry.titulo}</p>
+                <p className="mt-1 text-sm text-slate-700">Edición {entry.edicion}</p>
+              </li>)}
+            </ul>}
             <p className="text-sm leading-6 text-slate-700"><strong>Biblioteca pendiente de revisión.</strong> Esta prueba no acredita la vigencia actual de las normas ni sustituye el análisis profesional.</p>
             {allowed && <p className="text-sm leading-6 text-slate-700">Consulta un tema o artículo para recuperar los fragmentos y sus páginas en el PDF.</p>}
           </> : <>
             <p className="text-xs leading-5 text-slate-600">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
             {panel.reply.sources.map(source => <details key={source.id} className="rounded-xl border border-blue-100 bg-white">
               <summary className="px-4 py-3 text-sm font-semibold text-blue-900">
-                Artículo {source.articulo}<span className="ml-2 text-xs font-normal text-slate-600">PDF p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
+                Artículo {source.articulo}<span className="ml-2 text-xs font-normal text-slate-600">{panel.document.archivo_pdf ?? 'PDF'} p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
               </summary>
               <p className="whitespace-pre-wrap break-words border-t border-blue-100 px-4 py-3 text-sm leading-7">{source.texto}</p>
             </details>)}

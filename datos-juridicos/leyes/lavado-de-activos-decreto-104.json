@@ -1,0 +1,43 @@
+{
+  "id": "lavado-de-activos-decreto-104",
+  "titulo": "Antecedente histórico · Decreto 104",
+  "pais": "El Salvador",
+  "fuente": {
+    "documento": "Antecedente histórico · Decreto 104",
+    "decreto": 104,
+    "edicion": "2015",
+    "diario_oficial": 173,
+    "tomo": 408,
+    "fecha_publicacion": "2015-09-23",
+    "archivo_pdf": "LN5.pdf",
+    "pdf_sha256": "7b8c76bb983f883727c714711bad9a4a869d7a8bcc1f48acb36ba7477ad5306f",
+    "tipo": "antecedente"
+  },
+  "notas_legales": [
+    "Antecedente de la ley del Decreto 498, derogada por el artículo 61 del Decreto 426. Los números citados corresponden a este decreto y no a la ley especial."
+  ],
+  "articulos": [
+    {
+      "numero": "1",
+      "texto": "Art. 1.- Adiciónase al Capítulo II, “De los Delitos”, el Art. 8-A, de la siguiente manera:\n\n“Trasiego de Dinero y Activos.\n\nArt. 8-A.- El que por sí o interpósita persona al ingresar, transitar o salir del territorio de la\nRepública por cualquier vía, independientemente de su nacionalidad, omita declarar, declare falsamente\no de forma inexacta, a la autoridad aduanera, en el formulario previamente establecido, la posesión,\ntenencia o transporte de billetes, instrumentos negociables al portador, títulos valores o bienes con valor\ncambiario que no sean de uso personal, individualmente o en conjunto, valorados en moneda nacional\no extranjera, en la cuantía de diez mil Dólares de los Estados Unidos de América o más o el equivalente\nen moneda extranjera, será sancionado con prisión de tres a cinco años.\n\nEn el formulario a que se refiere el inciso anterior, deberá advertirse lo establecido en el presente\nartículo.”",
+      "paginas_pdf": [
+        1,
+        2
+      ]
+    },
+    {
+      "numero": "2",
+      "texto": "Art. 2.- Sustitúyese el Art. 20, por el siguiente:\n\n“Art. 20.- Es responsabilidad de la Dirección General de Aduanas, la comprobación de la veracidad\nde las declaraciones a que se refiere el Art. 19 de la presente Ley.\n\nLa falsedad, omisión o inexactitud de la declaración en cuantía que sea igual o mayor a diez mil\nDólares de los Estados Unidos de América o su equivalente en moneda extranjera, provocará la retención\nde los valores y una vez establecida, se notificará a la Policía Nacional Civil y a la Fiscalía General de la\nRepública, para los efectos legales a que se refiere el Art. 8-A de esta Ley y otros que procedieren.\n\nLas resoluciones que la Dirección General de Aduanas emita serán apelables.\n\nEn los casos de archivo, sobreseimiento o absolución, se devolverá lo retenido o incautado,\nimponiéndosele una multa del cinco por ciento, si se demostrare que existió negligencia. En caso de\nsentencia condenatoria o no demostrase la procedencia legítima, el Juez ordenará que el dinero, bienes\ny valores incautados ingresen al Fondo Especial de Dineros Objetos de Medidas Cautelares o de Extinción,\nestablecido en el Art. 93 de la Ley Especial de Extinción de Dominio y de la Administración de los Bienes\nde Origen o Destinación Ilícita.”",
+      "paginas_pdf": [
+        2
+      ]
+    },
+    {
+      "numero": "3",
+      "texto": "Art. 3.- El presente Decreto entrará en vigencia ocho días después de su publicación en el Diario\nOficial.",
+      "paginas_pdf": [
+        2
+      ]
+    }
+  ]
+}

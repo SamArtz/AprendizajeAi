@@ -12,11 +12,20 @@ export function parseLegalSearch(input) {
     .match(/[\p{L}\p{N}]+/gu)?.filter(word => !generic.has(word)).join(' ') ?? '';
   return { references: [...new Set(references)], terms };
 }
-export async function searchLibrary(client, input) {
+export async function listLegalDocuments(client) {
+  const { rows } = await client.query(`SELECT id, titulo, edicion, archivo_pdf FROM (
+      SELECT DISTINCT ON (documento_id) documento_id AS id, titulo, edicion,
+        documento_original->'fuente'->>'tipo' AS tipo,
+        documento_original->'fuente'->>'archivo_pdf' AS archivo_pdf
+      FROM biblioteca_juridica.versiones ORDER BY documento_id, biblioteca_juridica.versiones.id DESC
+    ) documentos ORDER BY (tipo = 'antecedente') NULLS FIRST, id`);
+  return rows;
+}
+export async function searchLibrary(client, input, documentId = 'codigo-trabajo') {
   const { references, terms } = parseLegalSearch(input);
   const latest = await client.query(`SELECT id,titulo,edicion,estado_revision,habilitada_consultas,
     documento_original->'fuente' AS fuente
-    FROM biblioteca_juridica.versiones WHERE documento_id = $1 ORDER BY id DESC LIMIT 1`, ['codigo-trabajo']);
+    FROM biblioteca_juridica.versiones WHERE documento_id = $1 ORDER BY id DESC LIMIT 1`, [documentId]);
   const version = latest.rows[0];
   if (!version) return { version: null, matches: [], mode: 'sin-biblioteca' };
   if (references.length) {

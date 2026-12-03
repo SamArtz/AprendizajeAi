@@ -2,23 +2,31 @@ import { createHash } from 'node:crypto';
 
 const sha = value => createHash('sha256').update(value).digest('hex');
 const fail = message => { throw new Error(message); };
-const pagesValid = pages => Array.isArray(pages) && pages.length > 0 && pages.every((p, i) => Number.isInteger(p) && p >= 11 && p <= 126 && (i === 0 || p > pages[i - 1]));
+const pagesValid = (pages, min, max) => Array.isArray(pages) && pages.length > 0 && pages.every((p, i) => Number.isInteger(p) && p >= min && p <= max && (i === 0 || p > pages[i - 1]));
 const words = text => text.trim().split(/\s+/u).filter(Boolean);
 
 export function validateLibrary(document, prepared) {
-  if (document?.id !== 'codigo-trabajo' || !Array.isArray(document.articulos) || document.articulos.length !== 641) fail('Se esperaba codigo-trabajo.json con 641 artículos.');
-  if (document.fuente?.edicion !== '2025' || !Array.isArray(prepared?.fragmentos) || !prepared.fragmentos.length) fail('Edición o fragmentos inválidos.');
+  if (typeof document?.id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(document.id)
+    || typeof document.titulo !== 'string' || !document.titulo.trim()
+    || typeof document.pais !== 'string' || !document.pais.trim()
+    || !Array.isArray(document.articulos) || !document.articulos.length) fail('Documento inválido o sin artículos.');
+  const laborCode = document.id === 'codigo-trabajo';
+  if (laborCode && document.articulos.length !== 641) fail('Se esperaba codigo-trabajo.json con 641 artículos.');
+  if (typeof document.fuente?.edicion !== 'string' || !document.fuente.edicion.trim()
+    || (laborCode && document.fuente.edicion !== '2025')
+    || !Array.isArray(prepared?.fragmentos) || !prepared.fragmentos.length) fail('Edición o fragmentos inválidos.');
+  const validPages = pages => pagesValid(pages, laborCode ? 11 : 1, laborCode ? 126 : Infinity);
   const articles = new Map();
   for (const article of document.articulos) {
-    if (typeof article.numero !== 'string' || articles.has(article.numero) || typeof article.texto !== 'string' || !article.texto.trim() || !pagesValid(article.paginas_pdf)) fail('Artículo inválido o repetido.');
+    if (typeof article.numero !== 'string' || articles.has(article.numero) || typeof article.texto !== 'string' || !article.texto.trim() || !validPages(article.paginas_pdf)) fail('Artículo inválido o repetido.');
     articles.set(article.numero, article);
   }
   const expected = [...Array.from({ length: 637 }, (_, i) => String(i + 1)), '1-A', '113-A', '308-A', '308-B'];
-  if (expected.some(n => !articles.has(n))) fail('La numeración de artículos está incompleta.');
+  if (laborCode && expected.some(n => !articles.has(n))) fail('La numeración de artículos está incompleta.');
   const ids = new Set();
   const groups = new Map();
   for (const f of prepared.fragmentos) {
-    if (!articles.has(f.articulo) || f.documento_id !== document.id || typeof f.id !== 'string' || ids.has(f.id) || typeof f.texto !== 'string' || !f.texto.trim() || f.texto.length > 10000 || !pagesValid(f.paginas_pdf) || !Number.isInteger(f.parte) || !Number.isInteger(f.total_partes) || f.parte < 1 || f.total_partes < f.parte || !Array.isArray(f.encabezado_precedente)) fail('Fragmento inválido o duplicado.');
+    if (!articles.has(f.articulo) || f.documento_id !== document.id || typeof f.id !== 'string' || ids.has(f.id) || typeof f.texto !== 'string' || !f.texto.trim() || f.texto.length > 10000 || !validPages(f.paginas_pdf) || !Number.isInteger(f.parte) || !Number.isInteger(f.total_partes) || f.parte < 1 || f.total_partes < f.parte || !Array.isArray(f.encabezado_precedente)) fail('Fragmento inválido o duplicado.');
     const article = articles.get(f.articulo);
     if (f.paginas_pdf.some(p => !article.paginas_pdf.includes(p))) fail('Un fragmento apunta fuera de las páginas de su artículo.');
     ids.add(f.id);
