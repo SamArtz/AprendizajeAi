@@ -292,7 +292,13 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
   const absences = laborScope && /\b(?:falt[oó]|faltas|ausenc\p{L}*|inasistenc\p{L}*)(?!\p{L})/iu.test(input)
     && /\b(?:desped\p{L}*|despid\p{L}*|indemniz\p{L}*)\b/iu.test(input);
   const terminationBonus = laborScope && /\baguinaldo\b/iu.test(input) && /\b(?:despid\p{L}*|desped\p{L}*|terminaci[oó]n)\b/iu.test(input);
+  const industrial = laborScope && /\b(?:planta industrial|f[áa]brica|industria manufacturera)\b/iu.test(input)
+    && !/\b(?:agropecuari\p{L}*|agr[ií]col\p{L}*|ganader\p{L}*)\b/iu.test(input);
+  const applicable = row => !industrial || row.documento_id !== 'codigo-trabajo' || !['89', '90', '92'].includes(row.articulo);
   const laborArticles = [
+    ...(industrial && /\bnocturn\p{L}*\b/iu.test(input) ? ['161', '168'] : []),
+    ...(industrial && /\b(?:horas? extras?|extraordinari\p{L}*|exceso de la jornada)\b/iu.test(input) ? ['169', '170'] : []),
+    ...(industrial && /\b(?:descanso semanal|domingo)\b/iu.test(input) ? ['175'] : []),
     ...(maternityDismissal ? ['113'] : []),
     ...(substitution ? ['6'] : []),
     ...(compensation ? ['58'] : []),
@@ -307,7 +313,7 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
   const missingProtection = maternityDismissal && !protection.some(row => row.articulo === '113');
   missingReferences.push(...laborArticles.filter(article => !protection.some(row => row.articulo === article)));
   if (ambiguous || (exact && topics.length === 1)) {
-    return { matches: protection.length ? [...new Map([...protection, ...overall.rows].map(row => [fragmentKey(row), row])).values()].slice(0, evidenceLimit) : overall.rows, ambiguous, missingReferences, missingProtection, truncated: overall.truncated };
+    return { matches: [...new Map([...protection, ...overall.rows].filter(applicable).map(row => [fragmentKey(row), row])).values()].slice(0, evidenceLimit), ambiguous, missingReferences, missingProtection, truncated: overall.truncated };
   }
 
   const focused = [];
@@ -347,7 +353,7 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
   ];
   const unique = new Map();
   for (const row of ordered) if (!unique.has(fragmentKey(row))) unique.set(fragmentKey(row), row);
-  const matches = [...unique.values()].slice(0, evidenceLimit);
+  const matches = [...unique.values()].filter(applicable).slice(0, evidenceLimit);
   for (const result of focused) {
     for (const article of result.references) {
       if (!result.rows.some(row => row.articulo === article && matches.some(match => fragmentKey(match) === fragmentKey(row)))) {

@@ -76,7 +76,7 @@ test('surfaces missing and explicitly unresolved parts of a compound query',asyn
    return response({puntos:[point({numero:3,respuesta:'',evidencia:[],faltante:'Falta el artículo sobre vacaciones.'}),point(),point({numero:4,respuesta:'Según el artículo 99.'})]});
   },[],{topics});
   assert.equal(result.insufficient,true);
-  assert.match(result.answer,/2\. Horas extras\nEste apartado quedó sin resolver/);
+  assert.match(result.answer,/2\. Pago de horas extraordinarias\nEste apartado quedó sin resolver/);
   assert.match(result.answer,/3\. Vacaciones\nPendiente de confirmar/);
   assert.match(result.answer,/4\. Descanso semanal\nQuedó pendiente/);
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}

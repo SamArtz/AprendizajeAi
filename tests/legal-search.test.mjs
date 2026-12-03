@@ -242,3 +242,14 @@ test('retrieves article 202 for aguinaldo after dismissal', async () => {
   const { matches } = await searchLegalCorpus(client, query);
   assert.equal(matches[0].articulo, '202');
 });
+
+test('keeps agropecuary provisions out of industrial shifts and retrieves the general rules', async () => {
+  const question = 'En una planta industrial se trabaja el domingo, día de descanso semanal, en turno nocturno y con horas extraordinarias.';
+  const row = articulo => ({ id: 'ct-' + articulo, articulo, parte: 1, version: '1', documento_id: 'codigo-trabajo' });
+  const client = { async query(sql, params) {
+    if (!sql.includes('WITH versiones')) return { rows: [] };
+    return { rows: (params[1].length ? params[1] : ['89', '90', '92']).map(row) };
+  } };
+  const { matches } = await searchLegalCorpus(client, question);
+  assert.deepEqual(matches.map(row => row.articulo), ['161', '168', '169', '170', '175']);
+});
