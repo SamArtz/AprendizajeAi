@@ -285,11 +285,23 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
   const maternityDismissal = (!scope.length || scope.includes('codigo-trabajo'))
     && /\b(?:despid\p{L}*|desped\p{L}*|despido|termin\p{L}*|indemniz\p{L}*)\b/iu.test(input)
     && /\b(?:embaraz\p{L}*|gravidez|gestaci[oó]n|maternidad|post[ -]?natal)\b/iu.test(input);
-  const protection = maternityDismissal
-    ? (await rankLegalFragments(client, 'artículo 113', ['codigo-trabajo'], evidenceLimit)).rows
+  const laborScope = !scope.length || scope.includes('codigo-trabajo');
+  const substitution = laborScope && /\b(?:sustituci[oó]n patronal|patrono sustituto|cambio de patrono)\b/iu.test(input);
+  const compensation = laborScope && /\bindemniz\p{L}*\b/iu.test(input)
+    && (substitution || /\b(?:tope|l[ií]mite|salario b[aá]sico diario)\b/iu.test(input));
+  const absences = laborScope && /\b(?:falt[oó]|faltas|ausenc\p{L}*|inasistenc\p{L}*)(?!\p{L})/iu.test(input)
+    && /\b(?:desped\p{L}*|despid\p{L}*|indemniz\p{L}*)\b/iu.test(input);
+  const laborArticles = [
+    ...(maternityDismissal ? ['113'] : []),
+    ...(substitution ? ['6'] : []),
+    ...(compensation ? ['58'] : []),
+    ...(absences ? ['50'] : []),
+  ];
+  const protection = laborArticles.length
+    ? (await rankLegalFragments(client, laborArticles.map(article => `artículo ${article}`).join(' y '), ['codigo-trabajo'], evidenceLimit)).rows
     : [];
-  const missingProtection = maternityDismissal && !protection.length;
-  if (missingProtection) missingReferences.push('113');
+  const missingProtection = maternityDismissal && !protection.some(row => row.articulo === '113');
+  missingReferences.push(...laborArticles.filter(article => !protection.some(row => row.articulo === article)));
   if (ambiguous || (exact && topics.length === 1)) {
     return { matches: protection.length ? [...new Map([...protection, ...overall.rows].map(row => [fragmentKey(row), row])).values()].slice(0, evidenceLimit) : overall.rows, ambiguous, missingReferences, missingProtection, truncated: overall.truncated };
   }

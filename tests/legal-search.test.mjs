@@ -207,3 +207,15 @@ test('keeps the request for labor-law citations out of the answer sections', () 
   assert.deepEqual(splitLegalQuestion(question + ' Fundamenta con los artículos del Código de Trabajo.'), [question.slice(1, -1)]);
   assert.equal(splitLegalQuestion('¿Cuándo se paga? Cita el artículo 198 del Código de Trabajo.').length, 2);
 });
+
+test('retrieves the labor provisions for employer substitution and the compensation ceiling', async () => {
+  const fragment = articulo => ({ id: 'ct-' + articulo, articulo, parte: 1, version: '1', documento_id: 'codigo-trabajo' });
+  const client = { async query(sql, params) {
+    if (!sql.includes('WITH versiones')) return { rows: [] };
+    return { rows: params[1].length ? params[1].map(fragment) : [fragment('337'), fragment('53')] };
+  } };
+  const result = await searchLegalCorpus(client, '¿Cómo afecta la sustitución patronal a la antigüedad y cuál es el tope salarial para calcular la indemnización?');
+  assert.deepEqual(result.matches.slice(0, 2).map(row => row.articulo), ['6', '58']);
+  const absences = await searchLegalCorpus(client, '¿Lo pueden despedir sin indemnización si faltó dos días seguidos?');
+  assert.equal(absences.matches[0].articulo, '50');
+});

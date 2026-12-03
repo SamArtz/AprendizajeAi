@@ -156,9 +156,9 @@ test('shows documentary evidence for a rejected point without discarding a suppo
   assert.equal(result.insufficient,true);
   assert.match(result.answer,/Según el artículo 198/);
   assert.doesNotMatch(result.answer,/999/);
-  assert.match(result.answer,/Pasajes para revisar/);
-  assert.match(result.answer,/período no menor de quince años/);
-  assert.match(result.answer,/cierre de cuentas/);
+  assert.match(result.answer,/Ver fuentes/);
+  assert.doesNotMatch(result.answer,/período no menor de quince años/);
+  assert.match(result.sources.flatMap(source=>source.extracts??[]).join(" "),/cierre de cuentas/);
   assert.ok(recordSources.every(record=>result.sources.some(cited=>cited.id===record.id)));
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
 });
