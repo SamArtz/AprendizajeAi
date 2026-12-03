@@ -51,22 +51,39 @@ export async function searchLibrary(client, input, documentId = 'codigo-trabajo'
   return { version, matches: result.rows, mode: 'texto' };
 }
 
-// Vínculos cotejados en LN7.pdf: el 27 nombra el trasiego tipificado en el 43,
-// y el numeral 8 del 32 remite al plazo del 18.
+// Relaciones cotejadas en LN7.pdf. Cada vínculo apunta al fragmento que contiene
+// la disposición específica o la excepción aplicable a la regla general.
 const decreto426Links = {
-  18: { articulo: '32', parte: 2 },
-  27: { articulo: '43', parte: 1 },
-  32: { articulo: '18', parte: 1 },
-  43: { articulo: '27', parte: 1 },
+  '18:1': [{ articulo: '32', parte: 2 }],
+  '20:1': [{ articulo: '22', parte: 1 }],
+  '23:1': [{ articulo: '22', parte: 1 }],
+  '27:1': [{ articulo: '43', parte: 1 }],
+  '32:2': [{ articulo: '18', parte: 1 }],
+  '43:1': [{ articulo: '27', parte: 1 }],
 };
 
-async function includeRelatedProvisions(client, ranked) {
+async function includeRelatedProvisions(client, ranked, input) {
   const links = new Map();
+  const key = row => `${row.version}:${row.articulo}:${row.parte}`;
+  const professional = /\b(?:abogad[oa]s?|notari[oa]s?|contador(?:a|as|es)?|auditor(?:a|as|es)?)\b/iu.test(input);
   for (const row of ranked.slice(0, 6)) {
     if (row.documento_id !== 'lavado-de-activos-decreto-426') continue;
-    const target = decreto426Links[row.articulo];
-    if (!target) continue;
-    links.set(`${row.version}:${row.articulo}`, { version: row.version, ...target });
+    const targets = decreto426Links[`${row.articulo}:${row.parte}`] ?? [];
+    if (targets.length) links.set(key(row), targets.map(target => ({ version: row.version, ...target })));
+  }
+  // El art. 7.7 define a estos profesionales y el art. 22 protege la excepción
+  // aun cuando el ranking inicial solo encuentre supervisión o reglas generales.
+  const professionalAnchor = professional && ranked.find(row =>
+    row.documento_id === 'lavado-de-activos-decreto-426'
+    && ['7', '12', '20', '22', '23', '24'].includes(row.articulo));
+  if (professionalAnchor) {
+    const { version } = professionalAnchor;
+    links.set(key(professionalAnchor), [
+      { version, articulo: '7', parte: 3 },
+      { version, articulo: '22', parte: 1 },
+      { version, articulo: '12', parte: 2 },
+      { version, articulo: '24', parte: 1 },
+    ]);
   }
   if (!links.size) return ranked;
 
@@ -74,14 +91,17 @@ async function includeRelatedProvisions(client, ranked) {
     f.version_id::text AS version
     FROM jsonb_to_recordset($1::jsonb) AS r(version bigint, articulo text, parte integer)
     JOIN biblioteca_juridica.fragmentos f
-      ON f.version_id=r.version AND f.articulo=r.articulo AND f.parte=r.parte`, [JSON.stringify([...links.values()])]);
+      ON f.version_id=r.version AND f.articulo=r.articulo AND f.parte=r.parte`, [JSON.stringify([...new Map([...links.values()].flat().map(link => [key(link), link])).values()])]);
 
-  const related = new Map(rows.map(row => [`${row.version}:${row.articulo}:${row.parte}`, row]));
-  const expanded = ranked.flatMap(row => {
-    const link = links.get(`${row.version}:${row.articulo}`);
-    const fragment = link && related.get(`${link.version}:${link.articulo}:${link.parte}`);
-    return fragment ? [row, { ...row, ...fragment }] : [row];
-  });
+  const related = new Map(rows.map(row => [key(row), row]));
+  function linkedFragments(row) {
+    return (links.get(key(row)) ?? []).flatMap(link => {
+      const fragment = related.get(key(link));
+      return fragment ? [{ ...row, ...fragment }] : [];
+    });
+  }
+  const required = professionalAnchor ? linkedFragments(professionalAnchor) : [];
+  const expanded = [...required, ...ranked.flatMap(row => [row, ...linkedFragments(row)])];
   const seen = new Set();
   return expanded.filter(row => {
     const key = `${row.version}:${row.id}`;
@@ -128,7 +148,7 @@ export async function searchLegalCorpus(client, input, documentId = null) {
     ts_rank_cd(to_tsvector('spanish',f.texto),c.alguna,32) DESC,
     v.documento_id,f.articulo,f.parte
   LIMIT 8`, [terms, references, decree, labor, documentId]);
-  const matches = references.length ? rows : await includeRelatedProvisions(client, rows);
+  const matches = references.length ? rows : await includeRelatedProvisions(client, rows, searchText);
   return { matches, ambiguous: references.length > 0 && !documentId && !decree && !labor
     && new Set(rows.map(row => row.version)).size > 1 };
 }

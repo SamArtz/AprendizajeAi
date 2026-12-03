@@ -38,6 +38,9 @@ test('provider uses server credentials, no stored response, bounded sources and 
    return response({answer:'Según el fragmento…',citations:[source.id],insufficient:false});
   });
   assert.deepEqual(result.sources,[source]);
+  await assert.rejects(generateLegalAnswer('Consulta',[source],[],async()=>response({
+   answer:'El artículo 22 (no aportado) es inferible.',citations:[source.id],insufficient:false,
+  })), {code:'citations'});
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
 });
 test('fabricated citations, unsupported complete answers, truncated responses and provider failures are rejected',async()=>{

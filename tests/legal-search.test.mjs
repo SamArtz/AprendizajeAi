@@ -48,3 +48,23 @@ test('includes related Decreto 426 provisions in thematic searches and preserves
   const exact = await query([article27], [], 'artículo 27 del Decreto 426');
   assert.deepEqual(exact, [article27]);
 });
+
+
+test('reserves the applicable definition, exception, supervisor and deadlines for individual professionals', async () => {
+  const document = { version: '2', documento_id: 'lavado-de-activos-decreto-426' };
+  const fragment = (articulo, parte = 1) => ({ ...document, id: `${articulo}-${parte}`, articulo, parte });
+  const ranked = [fragment('9', 2), fragment('24'), fragment('12', 2), fragment('15', 2), fragment('20'), fragment('15')];
+  const essential = [fragment('7', 3), fragment('22'), fragment('12', 2), fragment('24')];
+  let calls = 0;
+  const client = { async query(_sql, params) {
+    if (++calls === 1) return { rows: ranked };
+    const requested = JSON.parse(params[0]).map(row => `${row.articulo}-${row.parte}`);
+    assert.deepEqual(new Set(requested), new Set(essential.map(row => row.id)));
+    return { rows: essential };
+  } };
+  const { matches } = await searchLegalCorpus(client,
+    'Si un abogado o notario en ejercicio individual interviene en la compraventa de un inmueble, ¿quién lo supervisa, debe nombrar un oficial de cumplimiento y cuándo reporta a la UIF?');
+  assert.deepEqual(matches.slice(0, 4).map(row => row.id), essential.map(row => row.id));
+  assert.equal(new Set(matches.map(row => row.id)).size, matches.length);
+  assert.ok(matches.length <= 8);
+});

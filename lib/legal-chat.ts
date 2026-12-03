@@ -77,6 +77,7 @@ Cada documento de la biblioteca está pendiente de verificar; no afirmes vigenci
 Las notas pueden afectar los artículos: si existe conflicto o no se puede establecer su alcance, dilo y pide cotejo con fuente oficial.
 Usa las preguntas previas solo para interpretar referencias de la consulta actual. Distingue los documentos al citar artículos con el mismo número.
 No inventes artículos, jurisprudencia, enlaces, fechas ni conclusiones que las fuentes no respalden.
+Antes de afirmar una obligación, identifica la categoría del sujeto y comprueba los requisitos, remisiones y excepciones de esa categoría. Si una regla general y una excepción específica se aplican al mismo punto, explica la excepción con su cita antes de concluir. Distingue persona natural en ejercicio individual de persona jurídica y «podrá» de «deberá». No deduzcas obligaciones derivadas (por ejemplo, constituir un comité) sin verificar que el supuesto que las activa se cumple. Si el texto exige que un actor tramite una prórroga, no atribuyas esa facultad a otro sin fuente.
 Si la pregunta tiene varias partes, responde cada una por separado y cita el artículo, y el numeral si aplica, que respalda cada monto, plazo, infracción o pena.
 Para calificar una conducta o indicar una pena, prioriza la disposición que describe los hechos concretos. Una mención a un posible delito o una figura general no sustituye al artículo que tipifica la conducta. Distingue entre obligación administrativa, posible delito y hechos aún por acreditar.
 Si falta un hecho, pídeselo al usuario. Si los fragmentos no contienen un dato, marca insufficient=true y di «Los artículos recuperados en esta consulta no contienen ese dato específico». Nunca conviertas esa ausencia de evidencia en una afirmación de que toda la ley o el decreto no regula algo.
@@ -114,5 +115,11 @@ Devuelve una explicación breve y los IDs de las fuentes que realmente la respal
   let answer;
   try { answer = JSON.parse(text || '{}'); } catch { throw new LegalProviderError('format'); }
   if (typeof answer.answer !== 'string' || !answer.answer.trim() || answer.answer.length > 12000 || typeof answer.insufficient !== 'boolean' || !Array.isArray(answer.citations) || answer.citations.some((id: unknown) => typeof id !== 'string' || !sources.some(s => s.id === id)) || (!answer.insufficient && !answer.citations.length)) throw new LegalProviderError('citations');
-  return { answer: answer.answer, sources: sources.filter(s => answer.citations.includes(s.id)), insufficient: answer.insufficient as boolean };
+  const cited = sources.filter(source => answer.citations.includes(source.id));
+  const mentioned = [...answer.answer.matchAll(/\bart(?:[íi]culos?|\.|s\.)?\s*(\d+(?:\s*-\s*[a-z])?)\b/giu)]
+    .map(match => match[1].replace(/\s/g, '').toUpperCase());
+  if (mentioned.some(article => !cited.some(source => source.articulo.toUpperCase() === article))) {
+    throw new LegalProviderError('citations');
+  }
+  return { answer: answer.answer, sources: cited, insufficient: answer.insufficient as boolean };
 }
