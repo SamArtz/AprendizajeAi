@@ -164,3 +164,24 @@ test('includes registration and the officer exception when a professional descri
   const { matches } = await searchLegalCorpus(client, question);
   assert.deepEqual(matches.slice(0, expected.length).map(row => row.id), expected.map(row => row.id));
 });
+
+test('prioritizes the professional scope and separate duties for a law firm forming a company', async()=>{
+ const question='Mira este caso que nos llegó al bufete: una sociedad extranjera quiere que le constituyamos una filial aquí en El Salvador, pero tiene cuatro empresas encadenadas. ¿Cómo debemos determinar al beneficiario final, estamos obligados a rechazar la constitución de la sociedad y debemos reportar esto a la UIF sin avisarle al cliente? Fundamenta con los artículos.';
+ assert.equal(splitLegalQuestion(question).length,3);
+ const fragment=(articulo,parte)=>({version:'2',documento_id:'lavado-de-activos-decreto-426',id:`${articulo}-${parte}`,articulo,parte});
+ const baseline=[fragment('20',1),fragment('15',1),fragment('10',1)];
+ const client={async query(sql,params) {
+   if(sql.includes('WITH versiones AS')) return {rows:baseline};
+   if(sql.includes('CROSS JOIN LATERAL')) return {rows:[]};
+   const requested=JSON.parse(params[0]);
+   assert.ok(requested.some(row=>row.articulo==='7'&&row.parte===3));
+   assert.ok(requested.some(row=>row.articulo==='24'));
+   assert.ok(requested.some(row=>row.articulo==='28'));
+   assert.ok(!requested.some(row=>row.articulo==='44'));
+   return {rows:requested.map(row=>fragment(row.articulo,row.parte))};
+ }};
+ const result=await searchLegalCorpus(client,question);
+ assert.equal(result.matches[0].id,'22-1'); // excepción vinculada al primer artículo de la búsqueda
+ assert.ok(result.matches.slice(0,3).some(row=>row.id==='7-3'));
+ assert.ok(result.matches.length<=16);
+});

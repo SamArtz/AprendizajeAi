@@ -204,6 +204,9 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                 >
                   <FileText size={15} aria-hidden="true" />Ver fuentes ({exchange.reply.sources.length})
                 </button>}
+                {exchange.reply.retrievedCount !== undefined && exchange.reply.retrievedCount > 0 && (
+                  <p className="text-xs text-slate-600">{exchange.reply.retrievedCount} fragmentos recuperados para la consulta.</p>
+                )}
               </div>
             </article>)}
             {busy && <p role="status" className="flex items-center gap-2 text-sm text-blue-800">

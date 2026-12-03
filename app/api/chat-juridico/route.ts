@@ -75,7 +75,7 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   const sources = matches.map(({ id, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }) => (
     { id: `${version ?? ''}:${id}`, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }
   ));
-  const base = { sources, generated: false, version: sources[0]?.version ?? '' };
+  const base = { sources, generated: false, version: sources[0]?.version ?? '', retrievedCount: sources.length };
   const gaps = [
     missingReferences.length ? `Artículos no recuperados: ${missingReferences.join(', ')}.` : '',
     truncated ? 'La selección no contiene todos los fragmentos de los artículos solicitados.' : '',

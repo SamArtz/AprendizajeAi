@@ -14,11 +14,11 @@ export function parseLegalSearch(input) {
   return { references: [...new Set(references)], terms };
 }
 export function splitLegalQuestion(input) {
-  const boundary = /\s*(?:[;!?¿]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|(?:por\s+)?cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe|nombrar|designar)(?!\p{L}))/iu;
+  const boundary = /\s*(?:[;!?¿]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|(?:por\s+)?cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe(?:mos)?|estamos\s+obligados|nombrar|designar)(?!\p{L}))/iu;
   const segments = input.trim().split(boundary)
     .map(segment => segment.replace(/^[¿¡,\s]+|[,:\s]+$/gu, ''))
     .filter(segment => segment && !/^(?:fundamenta(?:me)?|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?(?:\s+(?:e|ex|exa|exac|exact|exact[oa]s?|aplicables|correspondientes|pertinentes))?[.?!…]*$/iu.test(segment));
-  if (segments.length > 1 && /^(?:si|cuando|en (?:el|un) caso|f[ií]jate que|supongamos que)\s/iu.test(segments[0])) {
+  if (segments.length > 1 && /^(?:si|cuando|en (?:el|un) caso|f[ií]jate que|supongamos que|mira(?: este| el)? caso)\s/iu.test(segments[0])) {
     segments.splice(0, 2, `${segments[0]}, ${segments[1]}`);
   }
   if (segments.length <= 1) return segments.length ? segments : [input.trim()];
@@ -81,8 +81,8 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
   const key = row => `${row.version}:${row.articulo}:${row.parte}`;
   const registration = /\b(?:inscri\p{L}*|registr\p{L}*)\b/iu.test(input) && /\bUIF\b/iu.test(input);
   const professional = /\b(?:abogad[oa]s?|notari[oa]s?|contador(?:a|as|es)?|auditor(?:a|as|es)?)\b/iu.test(input)
-    || (/\b(?:despacho|persona natural)\b/iu.test(input)
-      && /\b(?:compraventas?|inmuebles?|creaci[oó]n de sociedades)\b/iu.test(input));
+    || (/\b(?:despacho|bufete|firma jur[ií]dica|persona natural)\b/iu.test(input)
+      && /\b(?:compraventas?|inmuebles?|creaci[oó]n de sociedades|constituci[oó]n|constituyamos|constituir)\b/iu.test(input));
   for (const row of ranked.slice(0, 6)) {
     if (row.documento_id !== 'lavado-de-activos-decreto-426') continue;
     const targets = decreto426Links[`${row.articulo}:${row.parte}`] ?? [];
@@ -117,9 +117,11 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
   }
   const registers = /\b(?:conserv\p{L}*|guard\p{L}*|elimin\p{L}*|destru\p{L}*)\b/iu.test(input)
     && /\b(?:registros?|transacciones|documentaci[oó]n|expedientes?|archivos?|datos de identificaci[oó]n)\b/iu.test(input);
-  const disclosure = /\b(?:avis\p{L}*|revel\p{L}*|divulg\p{L}*|confidencial\p{L}*)\b/iu.test(input)
+  const actions = input.replace(/\bsin\s+(?:avis|revel|divulg)\p{L}*/giu, '');
+  const reporting = /\breport\p{L}*\b/iu.test(input) && /\bUIF\b/iu.test(input) && actions !== input;
+  const disclosure = /\b(?:avis\p{L}*|revel\p{L}*|divulg\p{L}*|confidencial\p{L}*)\b/iu.test(actions)
     && /\b(?:UIF|informaci[oó]n|requerimientos?)\b/iu.test(input);
-  const recordsAnchor = (registers || disclosure) && ranked.find(row =>
+  const recordsAnchor = (registers || disclosure || reporting) && ranked.find(row =>
     row.documento_id === 'lavado-de-activos-decreto-426');
   if (recordsAnchor) {
     const { version } = recordsAnchor;
@@ -135,7 +137,11 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
       { version, articulo: '44', parte: 1 },
       { version, articulo: '44', parte: 2 },
     ] : [];
-    links.set(key(recordsAnchor), [...(links.get(key(recordsAnchor)) ?? []), ...records, ...confidential]);
+    const reports = reporting ? [
+      { version, articulo: '24', parte: 1 },
+      { version, articulo: '28', parte: 1 },
+    ] : [];
+    links.set(key(recordsAnchor), [...(links.get(key(recordsAnchor)) ?? []), ...records, ...confidential, ...reports]);
   }
   const beneficialOwnerAnchor = /\bbeneficiarios?\s+final(?:es)?\b/iu.test(input) && ranked.find(row =>
     row.documento_id === 'lavado-de-activos-decreto-426' && row.articulo === '15');

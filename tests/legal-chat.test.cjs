@@ -162,3 +162,17 @@ test('shows documentary evidence for a rejected point without discarding a suppo
   assert.ok(recordSources.every(record=>result.sources.some(cited=>cited.id===record.id)));
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
 });
+
+test('cleans citation ranges and replaces generic section titles while preserving legal references',async()=>{
+ const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='unit-test-placeholder';
+ try {
+  const topics=['Determinar el alcance del servicio solicitado','¿Debemos reportar a la UIF sin avisar al cliente?'];
+  const result=await generateLegalAnswer('Consulta compuesta',[source],[],async()=>response({puntos:[
+   point({titulo:'Alcance',respuesta:'Según el artículo 198 (fragmentos F1P1 a F1P3). Véanse los requisitos (incisos c y d de F1P1).'}),
+   point({numero:2,titulo:'Apartado',respuesta:'Aplica la regla citada (F1P1 a F1P3, ).'}),
+  ]}),[],{topics});
+  assert.match(result.answer,/artículo 198\. Véanse los requisitos \(incisos c y d\)\./);
+  assert.match(result.answer,/2\. Reporte a la UIF y confidencialidad/);
+  assert.doesNotMatch(result.answer,/F\d+P\d+|fragmentos a|\(\s*a,|2\. Apartado/);
+ } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
+});

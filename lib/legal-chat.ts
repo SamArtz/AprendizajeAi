@@ -1,7 +1,7 @@
 import { LEGAL_QUESTION_LIMIT } from './legal-limits';
 
 export type LegalSource = { id: string; articulo: string; parte: number; total_partes: number; texto: string; paginas_pdf: number[]; titulo?: string; archivo_pdf?: string | null; version?: string; extracts?: string[] };
-export type LegalReply = { answer: string; sources: LegalSource[]; generated: boolean; notice: string; version: string };
+export type LegalReply = { answer: string; sources: LegalSource[]; generated: boolean; notice: string; version: string; retrievedCount?: number };
 export function canUseLegalChat(email: string, allowed = process.env.CHAT_JURIDICO_EMAILS ?? '') {
   return allowed.split(',').map(v => v.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
 }
@@ -98,12 +98,30 @@ function legalBibliography(sources: Iterable<LegalSource>) {
 }
 
 function publicLegalText(value: string) {
+  const passage = String.raw`\bF\d+P\d+\b`;
+  const references = new RegExp(`(?:${passage})(?:\\s*(?:[,;–-]|\\b(?:a|al|y|e)\\b)\\s*(?:${passage}))*`, 'giu');
   return value
-    .replace(/\s*(?:\(|\[)\s*F\d+P\d+(?:\s*(?:[,;]|\by\b|\be\b)\s*F\d+P\d+)*\s*(?:\)|\])/giu, '')
-    .replace(/\bF\d+P\d+\b/giu, '')
+    .replace(/\([^()]*\)|\[[^\[\]]*\]/gu, group => {
+      if (!/\bF\d+P\d+\b/iu.test(group)) return group;
+      const text = group.slice(1, -1).replace(references, '')
+        .replace(/\b(?:de|del|en|seg[uú]n)\s*(?:los?\s+)?(?:fragmentos?|pasajes?|fuentes?)?\s*[,;:.]*$/iu, '')
+        .replace(/^[\s,;:.]+|[\s,;:.]+$/gu, '');
+      return text && !/^(?:(?:fragmentos?|pasajes?|fuentes?)\b|[\s,;:.-])*$/iu.test(text)
+        ? `${group[0]}${text}${group.slice(-1)}` : '';
+    })
+    .replace(references, '')
+    .replace(/\(\s*\)|\[\s*\]/gu, '')
     .replace(/[\t ]+([,.!?;:])/gu, '$1')
     .replace(/[\t ]{2,}/gu, ' ')
     .trim();
+}
+
+function topicHeading(topic: string) {
+  if (/\bbeneficiarios?\s+final(?:es)?\b/iu.test(topic)) return 'Identificación del beneficiario final';
+  if (/\breport\p{L}*\b/iu.test(topic) && /\bUIF\b/iu.test(topic)) return 'Reporte a la UIF y confidencialidad';
+  if (/\b(?:rechaz\p{L}*|absten\p{L}*)\b/iu.test(topic)) return 'Abstención de prestar el servicio';
+  const words = topic.split(/\s+/u);
+  return words.length <= 8 ? topic : `${words.slice(0, 8).join(' ')}…`;
 }
 
 const documentaryStopwords = new Set([
@@ -202,7 +220,7 @@ Cada documento de la biblioteca está pendiente de verificar; no afirmes vigenci
 Las notas pueden afectar los artículos: si existe conflicto o no se puede establecer su alcance, dilo y pide cotejo con fuente oficial.
 Usa las preguntas previas solo para interpretar referencias de la consulta actual. Distingue los documentos al citar artículos con el mismo número.
 No inventes artículos, jurisprudencia, enlaces, fechas ni conclusiones que las fuentes no respalden.
-Antes de afirmar una obligación, identifica la categoría del sujeto y comprueba los requisitos, remisiones y excepciones de esa categoría. Si una regla general y una excepción específica se aplican al mismo punto, explica la excepción con su cita antes de concluir. Distingue persona natural en ejercicio individual de persona jurídica y «podrá» de «deberá». No deduzcas obligaciones derivadas (por ejemplo, constituir un comité) sin verificar que el supuesto que las activa se cumple. Si el texto exige que un actor tramite una prórroga, no atribuyas esa facultad a otro sin fuente.
+Cuando el alcance dependa de la profesión y del servicio prestado, cita primero la disposición que define al sujeto obligado y las actividades comprendidas. Distingue la facultad de abstenerse por falta de información del reporte, que exige elementos suficientes para calificar la operación como sospechosa. Antes de afirmar una obligación, identifica la categoría del sujeto y comprueba los requisitos, remisiones y excepciones de esa categoría. Si una regla general y una excepción específica se aplican al mismo punto, explica la excepción con su cita antes de concluir. Distingue persona natural en ejercicio individual de persona jurídica y «podrá» de «deberá». No deduzcas obligaciones derivadas (por ejemplo, constituir un comité) sin verificar que el supuesto que las activa se cumple. Si el texto exige que un actor tramite una prórroga, no atribuyas esa facultad a otro sin fuente.
 Si la pregunta tiene varias partes, responde cada una por separado y cita el artículo, y el numeral si aplica, que respalda cada monto, plazo, infracción o pena.
 Para calificar una conducta o indicar una pena, prioriza la disposición que describe los hechos concretos. Una mención a un posible delito o una figura general no sustituye al artículo que tipifica la conducta. Distingue la obligación o infracción administrativa de la entidad, el posible delito de quien ejecuta la conducta y los hechos aún por acreditar. Antes de mencionar una pena, comprueba que el artículo se aplique tanto a la conducta como al tipo de sujeto. Evita proponer penas alternativas si los hechos descritos no satisfacen sus elementos.
 Si falta un hecho, pídeselo al usuario. Si los fragmentos no contienen un dato, descríbelo en faltante y di «Los artículos recuperados en esta consulta no contienen ese dato específico». Nunca conviertas esa ausencia de evidencia en una afirmación de que toda la ley o el decreto no regula algo.
@@ -277,7 +295,8 @@ Por cada punto respondido, selecciona en evidencia los IDs de los pasajes que re
     const answer = publicLegalText(point.respuesta);
     const missing = publicLegalText(point.faltante);
     const proposedTitle = typeof point.titulo === 'string' ? publicLegalText(point.titulo).replace(/\s+/gu, ' ') : '';
-    const title = proposedTitle.length <= 90 && proposedTitle.split(' ').length <= 8 ? proposedTitle : '';
+    const title = proposedTitle.length <= 90 && proposedTitle.split(' ').length <= 8
+      && !/^(?:apartado|punto|respuesta)(?:\s+\d+)?[.:]?$/iu.test(proposedTitle) ? proposedTitle : '';
     const verified = point.evidencia.flatMap((id: string) => {
       const passage = byPassage.get(id);
       return passage ? [passage] : [];
@@ -322,7 +341,7 @@ Por cada punto respondido, selecciona en evidencia los IDs de los pasajes que re
         }
       }
     }
-    const title = point?.title || (topic.length <= 90 ? topic : 'Apartado');
+    const title = point?.title || topicHeading(topic);
     return multiPart ? `${index + 1}. ${title}\n${content}` : content;
   });
   return {
