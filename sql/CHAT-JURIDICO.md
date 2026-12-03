@@ -35,7 +35,7 @@ al proveedor. Consulta `artículo 198`, `aguinaldo` o `vacaciones`.
    certificación de vigencia ni una habilitación pública de los documentos.
 4. Reinicia el servidor y abre `/chat-juridico` con la cuenta autorizada.
 
-La pregunta, hasta tres preguntas previas de la misma conversación, hasta ocho
+La pregunta, hasta tres preguntas previas de la misma conversación, hasta dieciséis
 fragmentos y sus notas legales se envían a OpenAI. Se solicita
 `store: false`; esto no equivale a un acuerdo de retención cero del proveedor.
 Usa casos ficticios y comprueba las condiciones de tratamiento antes de usar datos
@@ -44,9 +44,16 @@ URL oficial que todavía no se ha registrado.
 
 ## Alcance y controles
 
-- La búsqueda textual consulta la última versión importada de cada ley. Las
-  referencias a artículos conservan el nombre del documento. Si coincide el
-  número en varias leyes, puedes precisar la ley o el tema en la pregunta.
+- La búsqueda consulta la última versión importada de cada ley y busca los
+  distintos apartados de una pregunta por separado. Incluye fragmentos
+  contiguos del mismo artículo, remisiones internas y excepciones que
+  remiten a los artículos recuperados. Si un número coincide en varias leyes,
+  indica la ley en la pregunta.
+- La respuesta presenta cada apartado por separado. Cada conclusión publicada
+  incluye pasajes que se comparan con el fragmento original. El panel de
+  fuentes muestra esos pasajes y los puntos sin respaldo se señalan como
+  pendientes. La búsqueda tiene un presupuesto de contexto y no certifica
+  que todo el ordenamiento esté cubierto.
 - Los antecedentes se recuperan al mencionar el número de decreto y se
   muestran en modo documental.
 - Las conversaciones se guardan en PostgreSQL por cuenta. El historial permite

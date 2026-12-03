@@ -3,8 +3,9 @@ export function parseLegalSearch(input) {
   const query = input.trim();
   if (!query || query.length > 500) throw new Error('Escribe una búsqueda de entre 1 y 500 caracteres.');
   // Reconoce la referencia dentro de una pregunta, no solo como comando aislado.
-  const references = [...query.matchAll(/\bart(?:[íi]culos?|\.)?\s*(\d+(?:\s*-\s*[a-z])?)\b/giu)]
-    .map(match => match[1].replace(/\s/g, '').toUpperCase());
+  const references = [...query.matchAll(/\b(?:(?:art[íi]culos|arts\.?)\s*\d+(?:\s*-\s*[a-z])?(?:(?:\s*,\s*|\s+(?:y|e|o)\s+)\d+(?:\s*-\s*[a-z])?)*|(?:art[íi]culo|art\.?)\s*\d+(?:\s*-\s*[a-z])?)/giu)]
+    .flatMap(match => (match[0].match(/\d+(?:\s*-\s*[a-z])?/giu) ?? [])
+      .map(number => number.replace(/\s/g, '').toUpperCase()));
   const generic = new Set(['que','como','cual','cuales','cuanto','cuantos','cuanta','cuantas',
     'establece','establecen','dice','dicen','explica','explicame','puedes','podrias','favor',
     'calcula','calculan','calcular','calculo','necesito','saber','sobre','respecto']);
@@ -12,6 +13,19 @@ export function parseLegalSearch(input) {
     .match(/[\p{L}\p{N}]+/gu)?.filter(word => !generic.has(word)).join(' ') ?? '';
   return { references: [...new Set(references)], terms };
 }
+export function splitLegalQuestion(input) {
+  const boundary = /\s*(?:[;!?]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|debe)(?!\p{L}))/iu;
+  const segments = input.trim().split(boundary)
+    .map(segment => segment.replace(/^[¿¡,\s]+|[,\s]+$/gu, ''))
+    .filter(segment => segment && !/^(?:fundamenta|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?\s+(?:exactos|aplicables|correspondientes)\.?$/iu.test(segment));
+  if (segments.length > 1 && /^(?:si|cuando|en (?:el|un) caso)\s/iu.test(segments[0])) {
+    segments.splice(0, 2, `${segments[0]}, ${segments[1]}`);
+  }
+  if (segments.length <= 1) return [input.trim()];
+  // Conserva el texto restante cuando se supera el número de apartados.
+  return [...segments.slice(0, 5), segments.slice(5).join('; ')].filter(Boolean);
+}
+
 export async function listLegalDocuments(client) {
   const { rows } = await client.query(`SELECT id, titulo, edicion, archivo_pdf FROM (
       SELECT DISTINCT ON (documento_id) documento_id AS id, titulo, edicion,
@@ -62,7 +76,7 @@ const decreto426Links = {
   '43:1': [{ articulo: '27', parte: 1 }],
 };
 
-async function includeRelatedProvisions(client, ranked, input) {
+async function includeRelatedProvisions(client, ranked, input, limit) {
   const links = new Map();
   const key = row => `${row.version}:${row.articulo}:${row.parte}`;
   const professional = /\b(?:abogad[oa]s?|notari[oa]s?|contador(?:a|as|es)?|auditor(?:a|as|es)?)\b/iu.test(input);
@@ -85,7 +99,7 @@ async function includeRelatedProvisions(client, ranked, input) {
       { version, articulo: '24', parte: 1 },
     ]);
   }
-  if (!links.size) return ranked;
+  if (!links.size) return { preferred: ranked, required: [] };
 
   const { rows } = await client.query(`SELECT f.id,f.articulo,f.parte,f.total_partes,f.texto,f.paginas_pdf,
     f.version_id::text AS version
@@ -103,52 +117,164 @@ async function includeRelatedProvisions(client, ranked, input) {
   const required = professionalAnchor ? linkedFragments(professionalAnchor) : [];
   const expanded = [...required, ...ranked.flatMap(row => [row, ...linkedFragments(row)])];
   const seen = new Set();
-  return expanded.filter(row => {
+  const preferred = expanded.filter(row => {
     const key = `${row.version}:${row.id}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).slice(0, 8);
+  }).slice(0, limit);
+  return { preferred, required };
 }
 
-/**
- * @param {import('pg').Pool | import('pg').Client} client
- * @param {string} input
- * @param {string | null} [documentId]
- */
-export async function searchLegalCorpus(client, input, documentId = null) {
-  const searchText = documentId ? input : input.replace(/\bdecreto\s+(?:n[.º°o]*\s*)?\d+/giu, '').trim() || input;
+const evidenceLimit = 16;
+const thematicLimit = 8;
+const decreePattern = /\bdecreto\s+(?:n[.º°o]*\s*)?(\d+)/giu;
+
+function namedDocuments(input) {
+  const documents = [...input.matchAll(decreePattern)].map(match => `decreto:${match[1]}`);
+  if (/\bc[oó]digo\s+de\s+trabajo\b/iu.test(input)) documents.push('codigo-trabajo');
+  return [...new Set(documents)];
+}
+
+function fragmentKey(row) {
+  return `${row.version}:${row.id}`;
+}
+
+async function rankLegalFragments(client, input, documentIds, limit) {
+  const searchText = input.replace(decreePattern, '').trim() || input;
   const { references, terms } = parseLegalSearch(searchText);
-  const decree = documentId ? null : input.match(/\bdecreto\s+(?:n[.º°o]*\s*)?(\d+)/iu)?.[1] ?? null;
-  const labor = !documentId && /\bc[oó]digo\s+de\s+trabajo\b/iu.test(input);
   const { rows } = await client.query(`WITH versiones AS (
     SELECT DISTINCT ON (documento_id) id, documento_id, titulo, habilitada_consultas,
       documento_original->'fuente'->>'tipo' AS tipo,
       documento_original->'fuente'->>'archivo_pdf' AS archivo_pdf,
       documento_original->'notas_legales' AS notas
     FROM biblioteca_juridica.versiones
+    WHERE cardinality($3::text[]) = 0 OR documento_id = ANY($3)
+      OR ('decreto:' || (documento_original->'fuente'->>'decreto')) = ANY($3)
     ORDER BY documento_id,id DESC
   ), palabras AS (
     SELECT plainto_tsquery('spanish',$1) AS todas
   ), consulta AS (
     SELECT todas, replace(todas::text,' & ',' | ')::tsquery AS alguna FROM palabras
+  ), encontrados AS (
+    SELECT f.id,f.articulo,f.parte,f.total_partes,f.texto,f.paginas_pdf,
+      v.id::text AS version,v.documento_id,v.titulo,v.archivo_pdf,v.tipo,v.habilitada_consultas,v.notas,
+      array_position($2::text[],f.articulo) AS posicion,
+      (to_tsvector('spanish',f.texto) @@ c.todas) AS coincide_todo,
+      ts_rank_cd(to_tsvector('spanish',f.texto),c.alguna,32) AS relevancia
+    FROM versiones v JOIN biblioteca_juridica.fragmentos f ON f.version_id=v.id
+    CROSS JOIN consulta c
+    WHERE (v.tipo IS DISTINCT FROM 'antecedente' OR cardinality($3::text[]) > 0)
+      AND ((cardinality($2::text[]) > 0 AND f.articulo = ANY($2))
+        OR (cardinality($2::text[]) = 0 AND to_tsvector('spanish',f.texto) @@ c.alguna))
   )
-  SELECT f.id,f.articulo,f.parte,f.total_partes,f.texto,f.paginas_pdf,
-    v.id::text AS version,v.documento_id,v.titulo,v.archivo_pdf,v.tipo,v.habilitada_consultas,v.notas
-  FROM versiones v JOIN biblioteca_juridica.fragmentos f ON f.version_id=v.id
-  CROSS JOIN consulta c
-  WHERE ($5::text IS NULL OR v.documento_id = $5)
-    AND ($3::text IS NULL OR v.documento_id = 'lavado-de-activos-decreto-' || $3)
-    AND (NOT $4::boolean OR v.documento_id = 'codigo-trabajo')
-    AND (v.tipo IS DISTINCT FROM 'antecedente' OR $3::text IS NOT NULL OR $5::text IS NOT NULL)
-    AND ((cardinality($2::text[]) > 0 AND f.articulo = ANY($2))
-      OR (cardinality($2::text[]) = 0 AND to_tsvector('spanish',f.texto) @@ c.alguna))
-  ORDER BY array_position($2::text[],f.articulo),
-    (to_tsvector('spanish',f.texto) @@ c.todas) DESC,
-    ts_rank_cd(to_tsvector('spanish',f.texto),c.alguna,32) DESC,
-    v.documento_id,f.articulo,f.parte
-  LIMIT 8`, [terms, references, decree, labor, documentId]);
-  const matches = references.length ? rows : await includeRelatedProvisions(client, rows, searchText);
-  return { matches, ambiguous: references.length > 0 && !documentId && !decree && !labor
-    && new Set(rows.map(row => row.version)).size > 1 };
+  SELECT id,articulo,parte,total_partes,texto,paginas_pdf,version,documento_id,titulo,
+    archivo_pdf,tipo,habilitada_consultas,notas
+  FROM encontrados
+  ORDER BY CASE WHEN cardinality($2::text[]) > 0 THEN parte END, posicion,
+    coincide_todo DESC,relevancia DESC,documento_id,articulo,parte
+  LIMIT $4`, [terms, references, documentIds, limit + 1]);
+  return { rows: rows.slice(0, limit), references, truncated: rows.length > limit };
+}
+
+async function addDocumentContext(client, seeds) {
+  if (!seeds.length) return [];
+  const byArticle = new Map();
+  for (const row of seeds) {
+    const key = `${row.version}:${row.articulo}`;
+    if (!byArticle.has(key)) byArticle.set(key, row);
+  }
+  const anchors = [...byArticle.values()].filter(row => /^[0-9]+(?:-[A-Z])?$/iu.test(row.articulo)).map(({ version, articulo, parte, texto }) => ({ version, articulo, parte, texto }));
+  // Sigue remisiones internas expresas y busca excepciones que remitan al
+  // artículo recuperado, siempre dentro de su misma versión documental.
+  const { rows } = await client.query(`SELECT s.version::text AS version, s.articulo AS ancla,
+    f.id,f.articulo,f.parte,f.total_partes,f.texto,f.paginas_pdf
+    FROM jsonb_to_recordset($1::jsonb) AS s(version bigint, articulo text, parte integer, texto text)
+    CROSS JOIN LATERAL (
+      SELECT f.*, CASE
+        WHEN f.articulo = s.articulo THEN 2
+        WHEN f.texto ~* ('art[ií]culo[[:space:]]+' || s.articulo || '[[:>:]]') THEN 0
+        ELSE 1 END AS prioridad
+      FROM biblioteca_juridica.fragmentos f
+      WHERE f.version_id = s.version AND (
+        (f.articulo = s.articulo AND abs(f.parte - s.parte) = 1)
+        OR (f.texto ~* ('art[ií]culo[[:space:]]+' || s.articulo || '[[:>:]]')
+          AND f.texto ~* '\\m(excepci[oó]n|excepto|excluid[oa]s?|salvo|sin perjuicio)\\M')
+        OR (f.parte = 1 AND f.articulo IN (
+          SELECT upper(ref[1]) FROM regexp_matches(s.texto,
+            'art[ií]culo[[:space:]]+([0-9]+(?:-[a-z])?)(?:[[:space:]]+numeral[[:space:]]+[0-9]+)?[[:space:]]+(?:de (?:esta|la presente|la misma) ley|(?:de este|del presente|del mismo) c[oó]digo)\\M', 'gi') ref
+        ))
+      )
+      ORDER BY prioridad, abs(f.parte - s.parte), f.articulo, f.parte
+      LIMIT 2
+    ) f`, [JSON.stringify(anchors)]);
+  return rows.map(({ ancla, ...fragment }) => ({ ...byArticle.get(`${fragment.version}:${ancla}`), ...fragment }));
+}
+
+/**
+ * @param {import('pg').Pool | import('pg').Client} client
+ * @param {string} input
+ * @param {string | null} [documentId]
+ * @param {string[]} [topics]
+ */
+export async function searchLegalCorpus(client, input, documentId = null, topics = splitLegalQuestion(input)) {
+  const scope = documentId ? [documentId] : namedDocuments(input);
+  const exact = parseLegalSearch(input).references.length > 0;
+  const overall = await rankLegalFragments(client, input, scope, exact ? evidenceLimit : thematicLimit);
+  const ambiguous = !scope.length && overall.references.some(article =>
+    new Set(overall.rows.filter(row => row.articulo === article).map(row => row.documento_id)).size > 1);
+  const missingReferences = overall.references.filter(article => !overall.rows.some(row => row.articulo === article));
+  if (ambiguous || (exact && topics.length === 1)) {
+    return { matches: overall.rows, ambiguous, missingReferences, truncated: overall.truncated };
+  }
+
+  const focused = [];
+  if (topics.length > 1) {
+    for (const topic of topics) {
+      const named = documentId ? scope : namedDocuments(topic);
+      focused.push(await rankLegalFragments(client, topic, named.length ? named : scope, 3));
+    }
+  }
+  const { preferred, required } = await includeRelatedProvisions(client, overall.rows, input, evidenceLimit);
+  if (!focused.length && !preferred.length) {
+    return { matches: [], ambiguous, missingReferences, truncated: false };
+  }
+
+  const focusedRows = focused.flatMap(result => result.rows);
+  const seeds = [...overall.rows.slice(0, 2), ...focused.flatMap(result => result.rows.slice(0, 1))];
+  const context = await addDocumentContext(client, seeds);
+  const linked = preferred.filter(row => !overall.rows.some(original => fragmentKey(original) === fragmentKey(row)));
+  const exactRows = scope.length > 1 ? focused.flatMap(result =>
+    result.rows.filter(row => result.references.includes(row.articulo))) : exact ? overall.rows : [];
+  const firstExact = new Map();
+  for (const row of exactRows) {
+    const key = `${row.version}:${row.articulo}`;
+    if (!firstExact.has(key)) firstExact.set(key, row);
+  }
+  const ordered = [
+    ...firstExact.values(),
+    ...required,
+    ...linked,
+    ...focused.flatMap(result => result.rows.slice(0, 1)),
+    ...context.slice(0, 4),
+    ...focused.flatMap(result => result.rows.slice(1, 2)),
+    ...exactRows,
+    ...preferred,
+    ...focusedRows,
+  ];
+  const unique = new Map();
+  for (const row of ordered) if (!unique.has(fragmentKey(row))) unique.set(fragmentKey(row), row);
+  const matches = [...unique.values()].slice(0, evidenceLimit);
+  for (const result of focused) {
+    for (const article of result.references) {
+      if (!result.rows.some(row => row.articulo === article && matches.some(match => fragmentKey(match) === fragmentKey(row)))) {
+        missingReferences.push(article);
+      }
+    }
+  }
+  const exactOmitted = exactRows.some(row => !matches.some(match => fragmentKey(match) === fragmentKey(row)));
+  return {
+    matches, ambiguous, missingReferences: [...new Set(missingReferences)],
+    truncated: exact && (overall.truncated || exactOmitted || focused.some(result => result.references.length && result.truncated)),
+  };
 }

@@ -7,7 +7,7 @@ import {
   canUseLegalChat, canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer,
   legalConversationId, legalProviderNotice, LegalProviderError, type LegalReply, type LegalSource,
 } from '../../../lib/legal-chat';
-import { searchLegalCorpus } from '../../../scripts/busqueda-juridica.mjs';
+import { searchLegalCorpus, splitLegalQuestion } from '../../../scripts/busqueda-juridica.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -66,16 +66,24 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   const contextual = lastQuestion && /^(?:¿\s*)?(?:y\b|entonces\b|en ese caso\b)/iu.test(question);
   const searchText = contextual && !/\bart(?:[íi]culos?|\.)?\s*\d/iu.test(lastQuestion)
     ? `${question} ${lastQuestion}`.slice(0, 500) : question;
-  const { matches, ambiguous }: { matches: Match[]; ambiguous: boolean } = await searchLegalCorpus(pool, searchText, documentId);
+  const topics = splitLegalQuestion(question);
+  const result = await searchLegalCorpus(pool, searchText, documentId, topics);
+  const matches: Match[] = result.matches;
+  const { ambiguous, missingReferences, truncated } = result;
 
   const sources = matches.map(({ id, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }) => (
-    { id, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }
+    { id: `${version ?? ''}:${id}`, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }
   ));
   const base = { sources, generated: false, version: sources[0]?.version ?? '' };
+  const gaps = [
+    missingReferences.length ? `Artículos no recuperados: ${missingReferences.join(', ')}.` : '',
+    truncated ? 'La selección no contiene todos los fragmentos de los artículos solicitados.' : '',
+  ].filter(Boolean).join(' ');
+  const withGaps = (notice: string) => [notice, gaps].filter(Boolean).join(' ');
 
   if (!sources.length) return {
     ...base, answer: 'No encontré fragmentos que respalden una respuesta. Prueba con un término más específico o menciona la ley junto al número de artículo.',
-    notice: 'La ausencia de coincidencias no significa que no exista una norma.',
+    notice: withGaps('La ausencia de coincidencias no significa que no exista una norma.'),
   };
   if (ambiguous) return {
     ...base, answer: 'Encontré ese número de artículo en más de una ley. Puedes precisar el nombre de la ley o el tema en tu próxima pregunta.',
@@ -88,19 +96,19 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   const eligible = matches.filter(match => match.tipo !== 'antecedente' && canGenerateLegalAnswer(match.habilitada_consultas));
   if (!eligible.length) return {
     ...base, answer: 'Encontré fragmentos relacionados con tu consulta. Puedes revisarlos en las fuentes.',
-    notice: 'Modo documental: no se envió información a OpenAI.',
+    notice: withGaps('Modo documental: no se envió información a OpenAI.'),
   };
   if (!process.env.OPENAI_API_KEY) return {
     ...base, answer: 'Encontré fragmentos relacionados. Para generar una explicación con IA, falta configurar OPENAI_API_KEY en el servidor.',
-    notice: 'Consulta documental.',
+    notice: withGaps('Consulta documental.'),
   };
-  const eligibleIds = new Set(eligible.map(match => match.id));
+  const eligibleIds = new Set(eligible.map(match => `${match.version ?? ''}:${match.id}`));
   const notes = [...new Map(eligible.map(match => [match.version, { documento: match.titulo, notas: match.notas }])).values()];
   try {
-    const generated = await generateLegalAnswer(question, sources.filter(source => eligibleIds.has(source.id)), notes, fetch, previousQuestions);
+    const generated = await generateLegalAnswer(question, sources.filter(source => eligibleIds.has(source.id)), notes, fetch, previousQuestions, { topics, missingReferences, truncated });
     return {
       ...base, answer: generated.answer, sources: generated.sources, generated: true,
-      notice: generated.insufficient ? 'El material recuperado no permite una conclusión completa.' : 'Explicación documental. Vigencia pendiente de verificar.',
+      notice: withGaps(generated.insufficient ? 'La respuesta contiene puntos pendientes.' : 'Explicación documental. Vigencia pendiente de verificar.'),
     };
   } catch (error) {
     const diagnostic = legalProviderNotice(error);

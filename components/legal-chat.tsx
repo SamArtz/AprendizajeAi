@@ -278,6 +278,10 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
               <summary className="px-4 py-3 text-sm font-semibold text-blue-900">
                 Artículo {source.articulo}{source.titulo && ` · ${source.titulo}`}<span className="ml-2 text-xs font-normal text-slate-600">{source.archivo_pdf ?? 'PDF'} p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
               </summary>
+              {source.extracts?.length ? <div className="space-y-2 border-t border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6">
+                <p className="font-medium text-blue-950">Pasajes citados</p>
+                {source.extracts.map(extract => <blockquote key={extract} className="break-words border-l-2 border-blue-200 pl-3">{extract}</blockquote>)}
+              </div> : null}
               <p className="whitespace-pre-wrap break-words border-t border-blue-100 px-4 py-3 text-sm leading-7">{source.texto}</p>
             </details>)}
           </>}

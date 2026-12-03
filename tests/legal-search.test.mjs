@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLegalSearch, searchLegalCorpus } from '../scripts/busqueda-juridica.mjs';
+import { parseLegalSearch, searchLegalCorpus, splitLegalQuestion } from '../scripts/busqueda-juridica.mjs';
 test('finds references inside complete Spanish questions and preserves letter suffixes', () => {
   for (const [query, expected] of [
     ['¿Qué establece el artículo 198 sobre el aguinaldo?', ['198']],
     ['Explícame el art. 308-A por favor', ['308-A']],
     ['¿Qué dicen el artículo 198 y el artículo 200?', ['198', '200']],
     ['art.198', ['198']],
+    ['Artículos 161, 168 y 169', ['161', '168', '169']],
     ['artículo 198, artículo 198', ['198']],
   ]) assert.deepEqual(parseLegalSearch(query).references, expected);
 });
@@ -32,19 +33,20 @@ test('includes related Decreto 426 provisions in thematic searches and preserves
     const client = { async query(_sql, params) {
       calls++;
       if (calls === 1) return { rows };
+      if (_sql.includes('CROSS JOIN LATERAL')) return { rows: [] };
       assert.equal(calls, 2);
       assert.deepEqual(JSON.parse(params[0]), linked.map(({ version, articulo, parte }) => ({ version, articulo, parte })));
       return { rows: linked };
     } };
-    const result = await searchLegalCorpus(client, question);
-    assert.equal(calls, linked.length ? 2 : 1);
+    const result = await searchLegalCorpus(client, question, null, [question]);
+    assert.equal(calls, linked.length ? 3 : 1);
     return result.matches;
   };
 
   const border = await query([article27, seed('40'), unrelated], [article43], '¿Qué pena enfrenta un viajero que omite declarar efectivo en aduanas?');
-  assert.deepEqual(border.map(row => row.id), [article27.id, article43.id, '2-40', unrelated.id]);
+  assert.deepEqual(border.map(row => row.id), [article43.id, article27.id, '2-40', unrelated.id]);
   const closure = await query([seed('15'), article18], [article32], '¿Qué infracción comete un banco si cierra una cuenta antes del plazo?');
-  assert.deepEqual(closure.at(-1)?.paginas_pdf, [24]);
+  assert.deepEqual(closure.find(row => row.articulo === '32')?.paginas_pdf, [24]);
   const exact = await query([article27], [], 'artículo 27 del Decreto 426');
   assert.deepEqual(exact, [article27]);
 });
@@ -58,13 +60,34 @@ test('reserves the applicable definition, exception, supervisor and deadlines fo
   let calls = 0;
   const client = { async query(_sql, params) {
     if (++calls === 1) return { rows: ranked };
+    if (_sql.includes('CROSS JOIN LATERAL')) return { rows: [] };
     const requested = JSON.parse(params[0]).map(row => `${row.articulo}-${row.parte}`);
     assert.deepEqual(new Set(requested), new Set(essential.map(row => row.id)));
     return { rows: essential };
   } };
-  const { matches } = await searchLegalCorpus(client,
-    'Si un abogado o notario en ejercicio individual interviene en la compraventa de un inmueble, ¿quién lo supervisa, debe nombrar un oficial de cumplimiento y cuándo reporta a la UIF?');
+  const question = 'Si un abogado o notario en ejercicio individual interviene en la compraventa de un inmueble, ¿quién lo supervisa, debe nombrar un oficial de cumplimiento y cuándo reporta a la UIF?';
+  const { matches } = await searchLegalCorpus(client, question, null, [question]);
   assert.deepEqual(matches.slice(0, 4).map(row => row.id), essential.map(row => row.id));
   assert.equal(new Set(matches.map(row => row.id)).size, matches.length);
-  assert.ok(matches.length <= 8);
+  assert.ok(matches.length <= 16);
+});
+
+
+test('searches questions independently and keeps evidence from different laws and article parts', async () => {
+  const question = '¿Qué dice el artículo 161 del Código de Trabajo y qué dice el artículo 43 del Decreto 426?';
+  assert.equal(splitLegalQuestion(question).length, 2);
+  const labor = { id: 'a', articulo: '161', parte: 1, version: '1', documento_id: 'codigo-trabajo' };
+  const decree = { id: 'b', articulo: '43', parte: 1, version: '2', documento_id: 'lavado-de-activos-decreto-426' };
+  const calls = [];
+  const client = { async query(sql, params) {
+    if (sql.includes('CROSS JOIN LATERAL') || !sql.includes('WITH versiones AS')) return { rows: [] };
+    calls.push(params[2]);
+    if (params[2].length === 2) return { rows: [labor, decree] };
+    if (params[2][0] === labor.documento_id) return { rows: [labor] };
+    return { rows: [decree] };
+  } };
+  const result = await searchLegalCorpus(client, question);
+  assert.deepEqual(calls, [['decreto:426', 'codigo-trabajo'], ['codigo-trabajo'], ['decreto:426']]);
+  assert.deepEqual(result.matches, [labor, decree]);
+  assert.deepEqual(result.missingReferences, []);
 });
