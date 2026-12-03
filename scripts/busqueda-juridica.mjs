@@ -14,7 +14,7 @@ export function parseLegalSearch(input) {
   return { references: [...new Set(references)], terms };
 }
 export function splitLegalQuestion(input) {
-  const boundary = /\s*(?:[;!?¿]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|(?:por\s+)?cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe(?:mos)?|estamos\s+obligados|nombrar|designar)(?!\p{L}))/iu;
+  const boundary = /\s*(?:[;!?¿]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|(?:por\s+)?cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe(?:mos)?|estamos\s+obligados|nombrar|designar|procede|conserva|corresponde|procede|tiene\s+derecho)(?!\p{L}))/iu;
   const segments = input.trim().split(boundary)
     .map(segment => segment.replace(/^[¿¡,\s]+|[,:\s]+$/gu, ''))
     .filter(segment => segment && !/^(?:fundamenta(?:me)?|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?(?:\s+(?:e|ex|exa|exac|exact|exact[oa]s?|aplicables|correspondientes|pertinentes))?(?:\s+(?:del\s+c[oó]digo\s+de\s+trabajo|de\s+la\s+ley(?:\s+aplicable)?|del\s+decreto\s+\d+))?[.?!…]*$/iu.test(segment));
@@ -296,6 +296,8 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
     ...(substitution ? ['6'] : []),
     ...(compensation ? ['58'] : []),
     ...(absences ? ['50'] : []),
+    ...(laborScope && /\bdescont\p{L}*|\bdescuent\p{L}*/iu.test(input) && /\bsalari\p{L}*|\bprestacion\p{L}*|\bpago\b/iu.test(input) ? ['30'] : []),
+    ...(laborScope && /\bvacaci[oó]n(?:es)?\s+proporcional(?:es)?\b/iu.test(input) ? ['187'] : []),
   ];
   const protection = laborArticles.length
     ? (await rankLegalFragments(client, laborArticles.map(article => `artículo ${article}`).join(' y '), ['codigo-trabajo'], evidenceLimit)).rows

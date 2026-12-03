@@ -219,3 +219,15 @@ test('retrieves the labor provisions for employer substitution and the compensat
   const absences = await searchLegalCorpus(client, '¿Lo pueden despedir sin indemnización si faltó dos días seguidos?');
   assert.equal(absences.matches[0].articulo, '50');
 });
+
+test('separates vacation payout and retrieves the specific article in a mixed labor question', async () => {
+  const question = '¿Puede el patrono aplicar ese descuento salarial, procede el despido por ausencias y conserva el trabajador el derecho al pago de vacaciones proporcionales?';
+  assert.equal(splitLegalQuestion(question).length, 3);
+  const fragment = articulo => ({ id: 'ct-' + articulo, articulo, parte: 1, version: '1', documento_id: 'codigo-trabajo' });
+  const client = { async query(sql, params) {
+    if (!sql.includes('WITH versiones')) return { rows: [] };
+    return { rows: params[1].length ? params[1].map(fragment) : [fragment('55')] };
+  } };
+  const {matches} = await searchLegalCorpus(client, question);
+  assert.deepEqual(matches.slice(0, 3).map(row => row.articulo), ['50', '30', '187']);
+});

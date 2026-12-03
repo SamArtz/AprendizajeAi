@@ -176,3 +176,19 @@ test('cleans citation ranges and replaces generic section titles while preservin
   assert.doesNotMatch(result.answer,/F\d+P\d+|fragmentos a|\(\s*a,|2\. Apartado/);
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
 });
+
+test('blocks a vacation payout claim supported only by unrelated dismissal or wage articles',async()=>{
+ const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='unit-test-placeholder';
+ try {
+  const wages={...source,articulo:'30',titulo:'Código de Trabajo'};
+  const dismissal={...source,id:'ct:50:1',articulo:'50',titulo:'Código de Trabajo'};
+  const topics=['¿Puede el patrono aplicar ese descuento salarial?', '¿Conserva el trabajador el derecho al pago de vacaciones proporcionales tras este despido?'];
+  const result=await generateLegalAnswer(topics.join(' '),[wages,dismissal],[],async()=>response({puntos:[
+   point({respuesta:'Aplica el artículo 30.',evidencia:['F1P1']}),
+   point({numero:2,respuesta:'Siempre se deben pagar las vacaciones proporcionales.',evidencia:['F2P1']}),
+  ]}),[],{topics});
+  assert.match(result.answer,/Aplica el artículo 30/);
+  assert.doesNotMatch(result.answer,/Siempre se deben pagar/);
+  assert.equal(result.insufficient,true);
+ } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
+});
