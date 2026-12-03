@@ -34,10 +34,10 @@ export default function AuthNav({ profileOnly = false }: { profileOnly?: boolean
 
   if (profileOnly) {
     return user && <details className="relative z-10 shrink-0">
-      <summary className="flex list-none items-center rounded-full p-2 text-slate-700 hover:bg-stone-100 [&::-webkit-details-marker]:hidden">
+      <summary className="flex list-none items-center rounded-full p-2 text-blue-900 hover:bg-blue-50 [&::-webkit-details-marker]:hidden">
         <CircleUserRound size={21} aria-hidden="true" /><span className="sr-only">Perfil</span>
       </summary>
-      <div className="absolute right-0 top-full grid w-52 gap-3 rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+      <div className="absolute right-0 top-full grid w-52 gap-3 rounded-lg border border-blue-100 bg-white p-4 shadow-sm">
         <p className="break-words text-sm font-medium">{user.nombre}</p>
         {logoutButton}{logoutError}
       </div>
