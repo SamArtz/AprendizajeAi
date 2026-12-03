@@ -2,9 +2,6 @@ import { LEGAL_QUESTION_LIMIT } from './legal-limits';
 
 export type LegalSource = { id: string; articulo: string; parte: number; total_partes: number; texto: string; paginas_pdf: number[]; titulo?: string; archivo_pdf?: string | null; version?: string; extracts?: string[] };
 export type LegalReply = { answer: string; sources: LegalSource[]; generated: boolean; notice: string; version: string; retrievedCount?: number };
-export function canUseLegalChat(email: string, allowed = process.env.CHAT_JURIDICO_EMAILS ?? '') {
-  return allowed.split(',').map(v => v.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
-}
 export function canGenerateLegalAnswer(approved: boolean, testMode = process.env.CHAT_JURIDICO_PRUEBA_IA) {
   return approved || testMode === 'true';
 }

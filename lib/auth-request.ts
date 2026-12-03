@@ -23,8 +23,8 @@ export async function readCredentials(request: Request) {
     return { email, password: body.password as string, nombre: typeof body.nombre === 'string' ? body.nombre.trim() : '' };
   } catch { return null; }
 }
-export async function isRateLimited(action: string, email: string) {
+export async function isRateLimited(action: string, email: string, limit = 10) {
   const { rows } = await getPool().query<{intentos:number}>(`INSERT INTO public.auth_limites(clave,intentos,reinicia_en) VALUES($1,1,now()+interval '15 minutes') ON CONFLICT(clave) DO UPDATE SET intentos=CASE WHEN auth_limites.reinicia_en <= now() THEN 1 ELSE auth_limites.intentos+1 END, reinicia_en=CASE WHEN auth_limites.reinicia_en <= now() THEN now()+interval '15 minutes' ELSE auth_limites.reinicia_en END RETURNING intentos`, [tokenHash(`${action}:${email}`)]);
-  return rows[0].intentos > 10;
+  return rows[0].intentos > limit;
 }
 export const unavailable = () => NextResponse.json({error:'No se pudo completar la operación. Revisa PostgreSQL y que ejecutaste sql/usuarios.sql.'},{status:503});

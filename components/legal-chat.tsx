@@ -15,7 +15,7 @@ type Panel = { kind: 'library' | 'history' } | { kind: 'sources'; reply: LegalRe
 const examples = ['¿Cómo se calcula el aguinaldo?', '¿Quiénes son sujetos obligados en materia de lavado de activos?', '¿Cómo se regula la jornada nocturna?'];
 const sidebarAction = 'inline-flex min-h-10 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50';
 
-export default function LegalChat({ allowed, documents }: { allowed: boolean; documents: LegalDocument[] }) {
+export default function LegalChat({ signedIn, documents }: { signedIn: boolean; documents: LegalDocument[] }) {
   const [conversationId, setConversationId] = useState<string>();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [historyError, setHistoryError] = useState('');
@@ -35,7 +35,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
-    if (!allowed) return;
+    if (!signedIn) return;
     const request = new AbortController();
     async function loadHistory() {
       try {
@@ -51,7 +51,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     }
     void loadHistory();
     return () => request.abort();
-  }, [allowed]);
+  }, [signedIn]);
   useEffect(() => {
     const container = transcript.current;
     const target = scrollTarget.current === 'latest' ? latestExchange.current
@@ -159,9 +159,13 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
         || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 96) {
         scrollTarget.current = 'latest';
       }
-      setConversationId(data.conversation.id);
-      setConversations(current => [data.conversation, ...current.filter(entry => entry.id !== data.conversation.id)]);
-      setExchanges(data.exchanges);
+      if (data.conversation) {
+        setConversationId(data.conversation.id);
+        setConversations(current => [data.conversation, ...current.filter(entry => entry.id !== data.conversation.id)]);
+        setExchanges(data.exchanges);
+      } else {
+        setExchanges(current => [...current, { question: text, reply: data }]);
+      }
       setQuestion('');
     } catch (e) {
       scrollTarget.current = null;
@@ -174,7 +178,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     }
   }
 
-  return <main aria-label="Asistente jurídico" className="flex h-dvh flex-col bg-[#d7e7ff] text-slate-900">
+  return <main aria-label="Asistente jurídico" className="flex h-dvh flex-col bg-[#b5d0f4] text-slate-900">
     <header className="shrink-0 border-t-[3px] border-t-blue-600 border-b border-b-blue-100 bg-[#e8f1ff]">
       <nav aria-label="Área privada" className="flex min-h-16 items-center gap-3 px-4 sm:gap-8 sm:px-7">
         <Link href="/" className="inline-flex items-center gap-2 font-bold tracking-tight text-blue-950 sm:text-lg">
@@ -190,13 +194,13 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
 
     <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-1">
       <aside aria-label="Herramientas de consulta" className="flex min-h-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-[#e8f1ff] px-3 py-2 md:flex-nowrap md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6">
-        {allowed && <button type="button" disabled={busy || loadingConversation} onClick={newConsultation} className={sidebarAction + " bg-blue-900 text-white hover:bg-blue-800"}>
+        <button type="button" disabled={busy || loadingConversation} onClick={newConsultation} className={sidebarAction + " bg-blue-900 text-white hover:bg-blue-800"}>
           <Plus size={17} aria-hidden="true" />Nueva consulta
-        </button>}
+        </button>
         <button type="button" onClick={() => openPanel({ kind: 'library' })} className={sidebarAction + ' text-blue-900 hover:bg-blue-50'}>
           <BookOpen size={17} aria-hidden="true" />Biblioteca
         </button>
-        {allowed && <>
+        {signedIn && <>
           <button type="button" onClick={() => openPanel({ kind: 'history' })} className={sidebarAction + ' text-blue-900 hover:bg-blue-50 md:hidden'}>
             <History size={17} aria-hidden="true" />Historial
           </button>
@@ -207,7 +211,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
         </>}
       </aside>
 
-      {allowed ? <section aria-label="Consultas jurídicas" className="flex min-h-0 min-w-0 flex-col">
+      <section aria-label="Consultas jurídicas" className="flex min-h-0 min-w-0 flex-col">
         <div ref={transcript} className="min-h-0 overflow-y-auto overscroll-contain">
           <div aria-live="polite" aria-relevant="additions text" className={exchanges.length || busy ? 'mx-auto max-w-7xl space-y-7 px-4 py-6 sm:px-8' : undefined}>
             {exchanges.map((exchange, index) => {
@@ -270,7 +274,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                 <p className="order-3 hidden sm:order-none sm:block">Enter para enviar · Mayús+Enter para nueva línea</p>
                 <details className={styles.disclosure}>
                   <summary>Privacidad de las consultas</summary>
-                  <p className="mt-1">Tu historial se guarda en tu cuenta. Si la IA está activada, se envían a OpenAI la consulta, preguntas recientes de esta conversación y los fragmentos recuperados. Usa casos ficticios, sin datos de clientes.</p>
+                  <p className="mt-1">{signedIn ? "Tu historial se guarda en tu cuenta." : "Como visitante, tus consultas se muestran en esta página y se pierden al recargar. Cada consulta se procesa por separado."} Si la IA está activada, se envían a OpenAI la consulta y los fragmentos recuperados{signedIn ? ", además de preguntas recientes de esta conversación" : ""}. Usa casos ficticios, sin datos de clientes.</p>
                 </details>
                 <span className={`shrink-0 tabular-nums ${question.trim().length > LEGAL_QUESTION_LIMIT ? 'font-semibold text-red-800' : ''}`}>
                   {question.trim().length}/{LEGAL_QUESTION_LIMIT}
@@ -285,10 +289,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
             </div>}
           </div>
         </div>
-      </section> : <section className="min-h-0 overflow-y-auto px-6 py-12 sm:px-12">
-        <h1 className="text-3xl font-semibold tracking-tight text-blue-950">Acceso al asistente jurídico</h1>
-        <p className="mt-4 max-w-lg text-sm leading-6 text-slate-700">El piloto todavía no está habilitado para esta cuenta. El administrador debe añadir tu correo a las cuentas autorizadas.</p>
-      </section>}
+      </section>
     </div>
 
     <dialog ref={dialog} aria-labelledby="legal-panel-title" className={`${styles.drawer} fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-2xl border-l border-blue-100 bg-blue-50 text-slate-900 shadow-xl backdrop:bg-blue-950/25`}>
@@ -303,14 +304,14 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           {panel.kind === 'history' ? history : panel.kind === 'library' ? <>
-            {allowed && documents.length > 0 && <ul className="space-y-2">
+            {documents.length > 0 && <ul className="space-y-2">
               {documents.map(entry => <li key={entry.id} className="rounded-xl border border-blue-100 bg-white p-3">
                 <p className="font-semibold text-blue-950">{entry.titulo}</p>
                 <p className="mt-1 text-sm text-slate-700">Edición {entry.edicion}</p>
               </li>)}
             </ul>}
             <p className="text-sm leading-6 text-slate-700"><strong>Biblioteca pendiente de revisión.</strong> Esta prueba no acredita la vigencia actual de las normas ni sustituye el análisis profesional.</p>
-            {allowed && <p className="text-sm leading-6 text-slate-700">Consulta un tema o artículo para recuperar los fragmentos y sus páginas en el PDF.</p>}
+
           </> : <>
             <p className="text-xs leading-5 text-slate-600">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
             {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className={`rounded-xl border border-blue-100 bg-white ${styles.disclosure}`}>

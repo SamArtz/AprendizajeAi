@@ -45,7 +45,7 @@ export default function AuthNav({ profileOnly = false }: { profileOnly?: boolean
   }
 
   return <div className="order-2 flex flex-wrap items-center gap-3 lg:order-3">
-    {user && <Link href="/chat-juridico" className="text-sm font-medium text-blue-700 hover:underline">Chat jurídico</Link>}
+    <Link href="/chat-juridico" className="text-sm font-medium text-blue-700 hover:underline">Chat jurídico</Link>
     <Link href={user ? '/dashboard' : '/login'} className="inline-flex items-center gap-2 rounded-lg bg-blue-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-900">
       {user ? 'Mi aprendizaje' : 'Iniciar sesión'}<ArrowUpRight size={16} aria-hidden="true" />
     </Link>

@@ -1,8 +1,7 @@
 # Piloto de chat jurídico
 
-Ruta: `/chat-juridico`. Requiere una sesión de Adaptia y una cuenta cuyo correo
-esté autorizado en `CHAT_JURIDICO_EMAILS`. El enlace está en la navegación cuando
-hay sesión. Usuarios no autorizados no pueden consultar el endpoint.
+Ruta pública: `/chat-juridico`. Puedes consultar la biblioteca sin una cuenta.
+La sesión solo se exige para guardar, leer o eliminar conversaciones de la cuenta.
 
 ## Configuración inicial
 
@@ -13,14 +12,12 @@ importados mediante `npm run db:juridica` o `npm run db:juridica -- --lavado`.
 Añade a tu `.env`, conservando el resto:
 
 ```dotenv
-CHAT_JURIDICO_EMAILS=tu-correo-registrado@example.com
 CHAT_JURIDICO_PRUEBA_IA=false
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4.1-mini
 ```
 
-Sustituye el correo de ejemplo por el de tu cuenta de Adaptia. Se pueden autorizar
-varios correos separados por comas. Reinicia `npm run dev` tras cambiar el archivo.
+Reinicia `npm run dev` tras cambiar el archivo.
 Con esa configuración el chat funciona como búsqueda documental, sin llamadas
 al proveedor. Consulta `artículo 198`, `aguinaldo` o `vacaciones`.
 
@@ -33,7 +30,7 @@ al proveedor. Consulta `artículo 198`, `aguinaldo` o `vacaciones`.
 3. Para pruebas internas con esta compilación pendiente de verificar, configura
    `CHAT_JURIDICO_PRUEBA_IA=true`. Es una activación explícita de prueba, no una
    certificación de vigencia ni una habilitación pública de los documentos.
-4. Reinicia el servidor y abre `/chat-juridico` con la cuenta autorizada.
+4. Reinicia el servidor y abre `/chat-juridico`.
 
 La pregunta, hasta tres preguntas previas de la misma conversación, hasta dieciséis
 fragmentos y sus notas legales se envían a OpenAI. Se solicita
@@ -60,9 +57,10 @@ URL oficial que todavía no se ha registrado.
   muestran en modo documental.
 - Las conversaciones se guardan en PostgreSQL por cuenta. El historial permite
   reabrirlas y eliminarlas. Una nueva consulta inicia otro hilo.
-- El servidor exige sesión, correo autorizado y origen válido; limita a diez
-  consultas por cuenta cada quince minutos y admite hasta 2.000 caracteres por
-  consulta. El campo avisa al exceder ese límite y conserva el texto pegado.
+- El servidor exige origen válido. El límite por cada quince minutos es de
+  diez consultas por cuenta y un total compartido de 120 para visitantes.
+  Las consultas públicas son independientes y no se guardan en el historial.
+  La longitud máxima es de 2.000 caracteres por consulta. El campo avisa al exceder ese límite y conserva el texto pegado.
 - El proveedor selecciona identificadores de pasajes y el servidor toma la cita
   del texto original. Si falla la generación o se invalida toda la explicación,
   el chat muestra pasajes pertinentes por apartado en modo documental.
@@ -73,12 +71,12 @@ URL oficial que todavía no se ha registrado.
 
 ## Verificación realizada
 
-`node --test tests/legal-chat.test.cjs` cubre acceso cerrado por defecto,
-activación explícita del piloto, límites del cuerpo, configuración del proveedor,
+`node --test tests/legal-chat.test.cjs` cubre la activación explícita
+de explicaciones con IA, límites del cuerpo, configuración del proveedor,
 notas legales y rechazo de citas desconocidas y respuestas incompletas.
 
-`npm run build` pasa. Se verificaron por HTTP con una base temporal: redirección
-al login, errores 401/403, consulta autenticada con fuentes, proveedor sin clave,
+`npm run build` pasa. Se verificaron por HTTP con una base temporal: consulta
+pública con fuentes, acceso privado al historial, proveedor sin clave,
 consulta sin resultados, rechazo de entrada excesiva, página autenticada y
 límite de frecuencia. Las respuestas de OpenAI se probaron con un proveedor
 simulado; no se ha verificado una llamada real ni la calidad jurídica del modelo.

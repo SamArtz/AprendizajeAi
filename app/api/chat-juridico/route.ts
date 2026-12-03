@@ -5,7 +5,7 @@ import { getPool } from '../../../lib/db';
 import { LEGAL_QUESTION_LIMIT } from '../../../lib/legal-limits';
 import { checkOrigin, isRateLimited } from '../../../lib/auth-request';
 import {
-  canUseLegalChat, canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer, buildDocumentaryAnswer,
+  canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer, buildDocumentaryAnswer,
   legalConversationId, legalProviderNotice, LegalProviderError, type LegalReply, type LegalSource,
 } from '../../../lib/legal-chat';
 import { searchLegalCorpus, splitLegalQuestion } from '../../../scripts/busqueda-juridica.mjs';
@@ -19,7 +19,6 @@ const dbFailure = () => json({ error: 'No se pudo acceder a la biblioteca o al h
 async function legalAccount() {
   const user = await getCurrentUser();
   if (!user) return json({ error: 'Inicia sesión para continuar.' }, 401);
-  if (!canUseLegalChat(user.email)) return json({ error: 'El piloto jurídico todavía no está habilitado para esta cuenta.' }, 403);
   return user;
 }
 
@@ -133,11 +132,17 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
 export async function POST(request: Request) {
   if (!checkOrigin(request)) return json({ error: 'Origen no permitido.' }, 403);
   try {
-    const user = await legalAccount();
-    if (user instanceof Response) return user;
+    const user = await getCurrentUser();
     const query = await readLegalQuery(request);
     if (!query) return json({ error: `Escribe una consulta válida de entre 3 y ${LEGAL_QUESTION_LIMIT} caracteres.` }, 400);
     const { question, documentId, conversationId } = query;
+    if (!user) {
+      if (conversationId) return json({ error: 'Inicia sesión para continuar una conversación guardada.' }, 401);
+      if (await isRateLimited('legal-chat-guest', 'public', 120)) {
+        return json({ error: 'Se alcanzó el límite temporal de consultas públicas. Intenta de nuevo en unos minutos.' }, 429);
+      }
+      return json(await answerQuestion(question, [], documentId));
+    }
     const pool = getPool();
     let previousQuestions: string[] = [];
     if (conversationId) {

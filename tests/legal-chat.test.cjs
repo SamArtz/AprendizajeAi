@@ -6,12 +6,9 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const directory=mkdtempSync(path.join(tmpdir(),'adaptia-legal-'));
 execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'lib/legal-chat.ts','--outDir',directory,'--module','commonjs','--target','es2020','--skipLibCheck'],{cwd:path.resolve(__dirname,'..')});
-const {canUseLegalChat,canGenerateLegalAnswer,readLegalQuestion,generateLegalAnswer,buildDocumentaryAnswer}=require(path.join(directory,'legal-chat.js'));
+const {canGenerateLegalAnswer,readLegalQuestion,generateLegalAnswer,buildDocumentaryAnswer}=require(path.join(directory,'legal-chat.js'));
 after(()=>rmSync(directory,{recursive:true,force:true}));
-test('pilot is closed by default and pending documents need explicit test activation',()=>{
- assert.equal(canUseLegalChat('one@example.com',''),false);
- assert.equal(canUseLegalChat('ONE@example.com','one@example.com, two@example.com'),true);
- assert.equal(canUseLegalChat('someone@example.com','one@example.com'),false);
+test('pending documents need explicit test activation',()=>{
  assert.equal(canGenerateLegalAnswer(false,''),false);
  assert.equal(canGenerateLegalAnswer(false,'false'),false);
  assert.equal(canGenerateLegalAnswer(false,'true'),true);
