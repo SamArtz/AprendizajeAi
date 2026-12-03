@@ -145,3 +145,22 @@ test('preserves the applicable retention, confidentiality, infractions and crimi
   const { matches } = await searchLegalCorpus(client, question);
   assert.deepEqual(matches.slice(0, expected.length).map(row => row.id), expected.map(row => row.id));
 });
+
+test('includes registration and the officer exception when a professional describes their activities without a job title', async () => {
+  const version = '2';
+  const fragment = (articulo, parte) => ({
+    version, documento_id: 'lavado-de-activos-decreto-426', id: `${articulo}-${parte}`, articulo, parte,
+  });
+  const baseline = [fragment('22', 1), fragment('9', 2), fragment('15', 1)];
+  const expected = [fragment('7', 3), fragment('22', 1), fragment('9', 1), fragment('12', 2), fragment('24', 1)];
+  const client = { async query(sql, params) {
+    if (sql.includes('WITH versiones AS')) return { rows: baseline };
+    if (sql.includes('CROSS JOIN LATERAL')) return { rows: [] };
+    assert.deepEqual(JSON.parse(params[0]).map(({articulo, parte}) => `${articulo}-${parte}`), expected.map(row => row.id));
+    return { rows: expected };
+  } };
+  const question = 'Fíjate que voy a empezar a llevar compraventas de inmuebles y creación de sociedades para clientes en mi despacho. ¿Me toca inscribirme en la UIF y nombrar oficial de cumplimiento, o por trabajar solo como persona natural no aplica?';
+  assert.equal(splitLegalQuestion(question).length, 2);
+  const { matches } = await searchLegalCorpus(client, question);
+  assert.deepEqual(matches.slice(0, expected.length).map(row => row.id), expected.map(row => row.id));
+});

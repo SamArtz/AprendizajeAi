@@ -52,7 +52,8 @@ URL oficial que todavía no se ha registrado.
 - La respuesta presenta cada apartado por separado. Cada conclusión publicada
   incluye referencias a pasajes identificados por el servidor. El panel de
   fuentes muestra esos pasajes y los puntos sin respaldo se señalan como
-  pendientes. La búsqueda tiene un presupuesto de contexto y no certifica
+  pendientes. Si un apartado queda sin una explicación verificable, el chat
+  muestra por separado los pasajes pertinentes que recuperó para revisarlo. La búsqueda tiene un presupuesto de contexto y no certifica
   que todo el ordenamiento esté cubierto.
 - Los antecedentes se recuperan al mencionar el número de decreto y se
   muestran en modo documental.

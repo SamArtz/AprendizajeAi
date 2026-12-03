@@ -141,3 +141,24 @@ test('renders short public headings and groups references without showing intern
   assert.match(result.answer,/Falta la fecha\./);
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
 });
+
+test('shows documentary evidence for a rejected point without discarding a supported point',async()=>{
+ const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='unit-test-placeholder';
+ try {
+  const recordSources=[
+   {...source,id:'art26p1',articulo:'26',parte:1,total_partes:2,paginas_pdf:[20],texto:'Art. 26.- Los sujetos obligados deben mantener por un período no menor de quince años los registros necesarios sobre transacciones.'},
+   {...source,id:'art26p2',articulo:'26',parte:2,total_partes:2,paginas_pdf:[21],texto:'para reconstruir cada transacción.\n\nLos datos de identificación del cliente y archivos de cuentas también deberán conservarse por el plazo mencionado en el inciso anterior, contado a partir de la terminación de la relación comercial o cierre de cuentas.'},
+  ];
+  const topics=['¿Cuál es la regla del aguinaldo?','¿Por cuántos años debe conservarse su expediente tras cerrar la cuenta?'];
+  const result=await generateLegalAnswer('Consulta compuesta',[source,...recordSources],[],async()=>response({
+   puntos:[point(),point({numero:2,respuesta:'El artículo 999 lo regula.',evidencia:['F3P2']})],
+  }),[],{topics});
+  assert.equal(result.insufficient,true);
+  assert.match(result.answer,/Según el artículo 198/);
+  assert.doesNotMatch(result.answer,/999/);
+  assert.match(result.answer,/Pasajes para revisar/);
+  assert.match(result.answer,/período no menor de quince años/);
+  assert.match(result.answer,/cierre de cuentas/);
+  assert.ok(recordSources.every(record=>result.sources.some(cited=>cited.id===record.id)));
+ } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
+});

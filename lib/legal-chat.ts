@@ -111,9 +111,21 @@ const documentaryStopwords = new Set([
   'este', 'esta', 'estos', 'estas', 'ello', 'debe', 'puede', 'articulo', 'articulos',
 ]);
 
+const documentaryConcepts: [string, RegExp][] = [
+  ['registro', /\b(?:inscri\p{L}*|registrarse|registrarme|registracion)\b/u],
+  ['conservacion', /\b(?:conserv\p{L}*|archiv\p{L}*|resguard\p{L}*|mantener\b[^.]{0,100}\bregistros)\b/u],
+  ['expediente', /\b(?:expedientes?|archivos de cuentas|datos de identificacion|registros? (?:necesarios sobre|de) transacciones)\b/u],
+  ['duracion', /\b(?:plazos?|periodos?|anos|meses|dias|cuanto tiempo)\b/u],
+];
+
 function keywords(value: string) {
-  const words = value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}{4,}|\d{2,}/gu) ?? [];
-  return new Set(words.filter(word => !documentaryStopwords.has(word)).map(word => word.slice(0, 5)));
+  const normalized = value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  const words = normalized.match(/\p{L}{4,}|\d{2,}/gu) ?? [];
+  const terms = new Set(words.filter(word => !documentaryStopwords.has(word)).map(word => word.slice(0, 5)));
+  for (const [concept, pattern] of documentaryConcepts) {
+    if (pattern.test(normalized)) terms.add(`:${concept}`);
+  }
+  return terms;
 }
 
 export function buildDocumentaryAnswer(topics: string[], sources: LegalSource[]) {
@@ -123,26 +135,50 @@ export function buildDocumentaryAnswer(topics: string[], sources: LegalSource[])
     for (const term of terms) counts.set(term, (counts.get(term) ?? 0) + 1);
   }
   const extracts = new Map<string, Set<string>>();
-  const excerpts = topics.map((topic, index) => {
-    const terms = keywords(topic);
+  const sections = topics.map(topic => {
+    const focus = topic.match(/(?:[,:]|¿)\s*((?:me toca|por cu[aá]nt|cu[aá]nt|cu[aá]l|qu[eé]|puedo|debo)\b.*)$/iu)?.[1] ?? topic;
+    const terms = keywords(focus);
     const article = topic.match(/\bart(?:[íi]culo|\.)?\s*(\d+(?:-[a-z])?)\b/iu)?.[1]?.toUpperCase();
     const ranked = candidates.map(passage => {
       const relevance = [...terms].reduce((total, term) => total + (passage.terms.has(term)
-        ? Math.log(1 + candidates.length / (counts.get(term) ?? 1)) : 0), 0);
+        ? (term.startsWith(':') ? 3 : 1) * Math.log(1 + candidates.length / (counts.get(term) ?? 1)) : 0), 0);
       return { passage, relevance: relevance + (passage.source.articulo === article ? 5 : 0) };
     }).filter(entry => entry.relevance > 0)
       .sort((a, b) => b.relevance - a.relevance);
-    const selected = ranked.slice(0, 2).map(({ passage }) => {
+    const strongest = ranked.slice(0, 2).filter(entry => entry.relevance >= ranked[0].relevance * 0.55);
+    const selected = new Map<string, (typeof candidates)[number]>();
+    for (const { passage } of strongest) {
+      const { source } = passage;
+      const siblings = (part: number) => candidates.filter(candidate =>
+        (candidate.source.version ?? candidate.source.titulo) === (source.version ?? source.titulo)
+        && candidate.source.articulo === source.articulo && candidate.source.parte === part);
+      const same = siblings(source.parte);
+      const previous = siblings(source.parte - 1).at(-1);
+      if (previous && same.slice(0, 2).includes(passage)
+        && /^\p{Ll}/u.test(same[0].text) && /plazo (?:mencionado|indicado|establecido) en el inciso anterior/iu.test(passage.text)) {
+        selected.set(previous.id, previous);
+      }
+      selected.set(passage.id, passage);
+      const next = siblings(source.parte + 1)[0];
+      if (next && same.at(-1) === passage && !/[.!?;:]$/u.test(passage.text) && /^\p{Ll}/u.test(next.text)) {
+        selected.set(next.id, next);
+      }
+    }
+    const citations = [...selected.values()].map(passage => {
       const previous = extracts.get(passage.source.id) ?? new Set<string>();
       previous.add(passage.text);
       extracts.set(passage.source.id, previous);
       return `«${passage.text}»\n${sourceLabel(passage.source)}.`;
     });
-    const label = topics.length > 1 ? `${index + 1}. ${topic}\n` : '';
-    return label + (selected.join('\n\n') || 'No encontré un pasaje claramente relacionado con este apartado.');
+    return citations.join('\n\n');
+  });
+  const excerpts = sections.map((section, index) => {
+    const label = topics.length > 1 ? `${index + 1}. ${topics[index]}\n` : '';
+    return label + (section || 'No encontré un pasaje claramente relacionado con este apartado.');
   });
   return {
     answer: ['Pasajes de la biblioteca para revisar la consulta:', ...excerpts].join('\n\n'),
+    sections,
     sources: sources.map(source => extracts.has(source.id) ? { ...source, extracts: [...extracts.get(source.id)!] } : source),
   };
 }
@@ -228,7 +264,8 @@ Por cada punto respondido, selecciona en evidencia los IDs de los pasajes que re
   const excerpts = new Map<string, Set<string>>();
   const points = new Map<number, { title: string; content: string }>();
   let insufficient = Boolean(coverage.truncated || coverage.missingReferences?.length);
-  let rejected = false;
+  const rejected = new Set<number>();
+  const documentaryPoints = new Set<number>();
 
   for (const point of payload.puntos) {
     if (!point || !Number.isInteger(point.numero) || point.numero < 1 || point.numero > coverage.topics.length
@@ -254,7 +291,7 @@ Por cada punto respondido, selecciona en evidencia los IDs de los pasajes que re
       || mentioned.some(article => !articles.has(article.replace(/\s/g, '').toUpperCase()))) {
       points.set(point.numero, { title, content: 'Quedó pendiente porque no se pudieron verificar las citas de este apartado.' });
       insufficient = true;
-      rejected = true;
+      rejected.add(point.numero);
       continue;
     }
     for (const { source, text: quote } of verified) {
@@ -262,17 +299,29 @@ Por cada punto respondido, selecciona en evidencia los IDs de los pasajes que re
       quotes.add(quote);
       excerpts.set(source.id, quotes);
     }
+    if (!answer) documentaryPoints.add(point.numero);
     const bibliography = legalBibliography(pointSources.values());
     const citationLine = bibliography ? `Fuentes: ${bibliography}.` : '';
     points.set(point.numero, { title, content: [answer, citationLine, missing && `Pendiente de confirmar: ${missing}`].filter(Boolean).join('\n') });
     insufficient ||= Boolean(missing);
   }
-  if (rejected && !excerpts.size) throw new LegalProviderError('citations');
+  if (rejected.size && !excerpts.size) throw new LegalProviderError('citations');
   const multiPart = coverage.topics.length > 1;
   const ordered = coverage.topics.map((topic, index) => {
     const point = points.get(index + 1);
     if (!point) insufficient = true;
-    const content = point?.content ?? 'Este apartado quedó sin resolver con el material recuperado.';
+    let content = point?.content ?? 'Este apartado quedó sin resolver con el material recuperado.';
+    if (!point || rejected.has(index + 1) || documentaryPoints.has(index + 1)) {
+      const related = buildDocumentaryAnswer([topic], sources);
+      const section = related.sections[0];
+      if (section) {
+        content += `\nPasajes para revisar:\n${section}`;
+        for (const source of related.sources) {
+          if (!source.extracts?.length) continue;
+          excerpts.set(source.id, new Set([...(excerpts.get(source.id) ?? []), ...source.extracts]));
+        }
+      }
+    }
     const title = point?.title || (topic.length <= 90 ? topic : 'Apartado');
     return multiPart ? `${index + 1}. ${title}\n${content}` : content;
   });

@@ -82,6 +82,11 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   ].filter(Boolean).join(' ');
   const withGaps = (notice: string) => [notice, gaps].filter(Boolean).join(' ');
 
+  function documentaryReply() {
+    const { answer, sources: citedSources } = buildDocumentaryAnswer(topics, sources);
+    return { answer, sources: citedSources };
+  }
+
   if (!sources.length) return {
     ...base, answer: 'No encontré fragmentos que respalden una respuesta. Prueba con un término más específico o menciona la ley junto al número de artículo.',
     notice: withGaps('La ausencia de coincidencias no significa que no exista una norma.'),
@@ -96,11 +101,11 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   };
   const eligible = matches.filter(match => match.tipo !== 'antecedente' && canGenerateLegalAnswer(match.habilitada_consultas));
   if (!eligible.length) return {
-    ...base, ...buildDocumentaryAnswer(topics, sources),
+    ...base, ...documentaryReply(),
     notice: withGaps('Modo documental: no se envió información a OpenAI.'),
   };
   if (!process.env.OPENAI_API_KEY) return {
-    ...base, ...buildDocumentaryAnswer(topics, sources),
+    ...base, ...documentaryReply(),
     notice: withGaps('Consulta documental. Falta configurar OPENAI_API_KEY para generar una explicación.'),
   };
   const eligibleIds = new Set(eligible.map(match => `${match.version ?? ''}:${match.id}`));
@@ -115,7 +120,7 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
     const diagnostic = legalProviderNotice(error);
     console.error('Chat jurídico: fallo de proveedor', { code: diagnostic.code, status: error instanceof LegalProviderError ? error.status : undefined });
     return {
-      ...base, ...buildDocumentaryAnswer(topics, sources),
+      ...base, ...documentaryReply(),
       notice: withGaps(`Consulta documental. ${diagnostic.message}`),
     };
   }
