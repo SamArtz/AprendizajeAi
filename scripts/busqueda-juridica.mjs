@@ -14,7 +14,7 @@ export function parseLegalSearch(input) {
   return { references: [...new Set(references)], terms };
 }
 export function splitLegalQuestion(input) {
-  const boundary = /\s*(?:[;!?]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|debe)(?!\p{L}))/iu;
+  const boundary = /\s*(?:[;!?]+|\.(?=\s+[A-ZÁÉÍÓÚ¿]))\s*|(?:,\s*(?:¿\s*)?|\s+(?:y|e)\s+(?:con\s+)?)(?=(?:(?:en\s+|bajo\s+)?qu[eé]|qui[eé]n(?:es)?|cu[aá]l(?:es)?|c[oó]mo|cu[aá]nt[oa]s?|cu[aá]ndo|desde\s+cu[aá]ndo|a\s+partir\s+de\s+qu[eé]|sigue|puede|debe)(?!\p{L}))/iu;
   const segments = input.trim().split(boundary)
     .map(segment => segment.replace(/^[¿¡,\s]+|[,\s]+$/gu, ''))
     .filter(segment => segment && !/^(?:fundamenta|fundamente|cita|cite|indica|indique|incluye)\s+(?:con\s+)?(?:los\s+)?art[íi]culos?\s+(?:exactos|aplicables|correspondientes)\.?$/iu.test(segment));
@@ -87,6 +87,18 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
   }
   // El art. 7.7 define a estos profesionales y el art. 22 protege la excepción
   // aun cuando el ranking inicial solo encuentre supervisión o reglas generales.
+  const pep = /\b(?:PEP|personas?\s+expuestas?\s+pol[ií]ticamente|exministr[oa]s?)\b/iu.test(input);
+  const pepAnchor = pep && ranked.find(row =>
+    row.documento_id === 'lavado-de-activos-decreto-426' && ['10', '15', '19', '20'].includes(row.articulo));
+  if (pepAnchor) {
+    const { version } = pepAnchor;
+    links.set(key(pepAnchor), [
+      { version, articulo: '19', parte: 1 },
+      { version, articulo: '19', parte: 2 },
+      { version, articulo: '10', parte: 1 },
+      { version, articulo: '10', parte: 2 },
+    ]);
+  }
   const professionalAnchor = professional && ranked.find(row =>
     row.documento_id === 'lavado-de-activos-decreto-426'
     && ['7', '12', '20', '22', '23', '24'].includes(row.articulo));
@@ -114,7 +126,8 @@ async function includeRelatedProvisions(client, ranked, input, limit) {
       return fragment ? [{ ...row, ...fragment }] : [];
     });
   }
-  const required = professionalAnchor ? linkedFragments(professionalAnchor) : [];
+  const required = [...(professionalAnchor ? linkedFragments(professionalAnchor) : []),
+    ...(pepAnchor ? linkedFragments(pepAnchor) : [])];
   const expanded = [...required, ...ranked.flatMap(row => [row, ...linkedFragments(row)])];
   const seen = new Set();
   const preferred = expanded.filter(row => {

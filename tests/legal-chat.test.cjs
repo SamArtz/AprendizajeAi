@@ -6,7 +6,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const directory=mkdtempSync(path.join(tmpdir(),'adaptia-legal-'));
 execFileSync(process.execPath,[require.resolve('typescript/bin/tsc'),'lib/legal-chat.ts','--outDir',directory,'--module','commonjs','--target','es2020','--skipLibCheck'],{cwd:path.resolve(__dirname,'..')});
-const {canUseLegalChat,canGenerateLegalAnswer,readLegalQuestion,generateLegalAnswer}=require(path.join(directory,'legal-chat.js'));
+const {canUseLegalChat,canGenerateLegalAnswer,readLegalQuestion,generateLegalAnswer,buildDocumentaryAnswer}=require(path.join(directory,'legal-chat.js'));
 after(()=>rmSync(directory,{recursive:true,force:true}));
 test('pilot is closed by default and pending documents need explicit test activation',()=>{
  assert.equal(canUseLegalChat('one@example.com',''),false);
@@ -25,7 +25,7 @@ test('request validation rejects oversized bodies and malformed questions',async
 const source={id:'ct:198:1',articulo:'198',parte:1,total_partes:1,texto:'Texto del compendio.',paginas_pdf:[46]};
 const point = (overrides = {}) => ({
  numero:1, respuesta:'Según el artículo 198.', faltante:'',
- evidencia:[{fuente:source.id,cita:source.texto}], ...overrides,
+ evidencia:['F1P1'], ...overrides,
 });
 const response=(answer,status='completed')=>new Response(JSON.stringify({status,output:[{content:[{type:'output_text',text:JSON.stringify(answer)}]}]}));
 test('provider uses server credentials, no stored response, bounded sources and legal notes',async()=>{
@@ -38,7 +38,8 @@ test('provider uses server credentials, no stored response, bounded sources and 
    assert(body.instructions.includes('Los artículos recuperados en esta consulta no contienen ese dato específico'));
    assert(body.instructions.includes('prioriza la disposición que describe los hechos concretos'));
    assert(body.input.includes('Nota legal'));
-   assert.deepEqual(body.text.format.schema.properties.puntos.items.properties.evidencia.items.properties.fuente.enum,[source.id]);
+   assert.deepEqual(body.text.format.schema.properties.puntos.items.properties.evidencia.items.enum,['F1P1']);
+   assert.equal(JSON.parse(body.input).pasajes[0].texto, source.texto);
    return response({puntos:[point()]});
   });
   assert.deepEqual(result.sources,[{...source,extracts:[source.texto]}]);
@@ -51,8 +52,8 @@ test('fabricated citations, unsupported complete answers, truncated responses an
  const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='unit-test-placeholder';
  try {
   for(const value of [
-   {puntos:[point({evidencia:[{fuente:'unknown',cita:source.texto}]})]},
-   {puntos:[point({evidencia:[{fuente:source.id,cita:'Esta cita fue inventada.'}]})]},
+   {puntos:[point({evidencia:['unknown']})]},
+   {puntos:[point({evidencia:['F1P99']})]},
    {puntos:[point({evidencia:[]})]},
    {puntos:[point({respuesta:'Según los artículos 198 y 199.'})]},
   ]) {
@@ -94,4 +95,27 @@ test('provider failures return actionable diagnostics without echoing credential
    assert.equal(legalProviderNotice(caught).code,expected);
   }
  } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
+});
+
+
+test('selects an original passage even when the source PDF wraps lines', async()=>{
+ const previous=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='unit-test-placeholder';
+ try {
+  const wrapped={...source,texto:'Encabezado.\n\nLa debida diligencia se aplica a\nclientes de riesgo alto.'};
+  const result=await generateLegalAnswer('¿Cuándo se aplica la debida diligencia?',[wrapped],[],async(_url,options)=>{
+   const input=JSON.parse(JSON.parse(options.body).input);
+   assert.deepEqual(input.pasajes.map(p=>p.id),['F1P1','F1P2']);
+   return response({puntos:[point({evidencia:['F1P2']})]});
+  });
+  assert.deepEqual(result.sources[0].extracts,['La debida diligencia se aplica a clientes de riesgo alto.']);
+ } finally {if(previous===undefined) delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;}
+});
+
+test('documentary fallback shows original passages by topic and flags unmatched topics',()=>{
+ const matches=[{...source,texto:'La solicitud de vacaciones debe registrarse.'},
+   {...source,id:'otro',articulo:'25',texto:'El pago del aguinaldo se efectuará en diciembre.'}];
+ const result=buildDocumentaryAnswer(['¿Cuándo se paga el aguinaldo?','¿Hay un régimen marítimo?'],matches);
+ assert.match(result.answer,/«El pago del aguinaldo se efectuará en diciembre\.»/);
+ assert.match(result.answer,/No encontré un pasaje claramente relacionado/);
+ assert.deepEqual(result.sources.find(entry=>entry.id==='otro').extracts,[matches[1].texto]);
 });

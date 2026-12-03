@@ -50,7 +50,7 @@ URL oficial que todavía no se ha registrado.
   remiten a los artículos recuperados. Si un número coincide en varias leyes,
   indica la ley en la pregunta.
 - La respuesta presenta cada apartado por separado. Cada conclusión publicada
-  incluye pasajes que se comparan con el fragmento original. El panel de
+  incluye referencias a pasajes identificados por el servidor. El panel de
   fuentes muestra esos pasajes y los puntos sin respaldo se señalan como
   pendientes. La búsqueda tiene un presupuesto de contexto y no certifica
   que todo el ordenamiento esté cubierto.
@@ -60,9 +60,9 @@ URL oficial que todavía no se ha registrado.
   reabrirlas y eliminarlas. Una nueva consulta inicia otro hilo.
 - El servidor exige sesión, correo autorizado y origen válido; limita a diez
   consultas por cuenta cada quince minutos y acota cuerpo, longitud y respuesta.
-- El proveedor debe devolver fuentes presentes en los fragmentos suministrados.
-  Si falla, se agota el tiempo o devuelve citas inválidas, se muestran los
-  documentos sin presentar la respuesta como una explicación generada válida.
+- El proveedor selecciona identificadores de pasajes y el servidor toma la cita
+  del texto original. Si falla la generación o se invalida toda la explicación,
+  el chat muestra pasajes pertinentes por apartado en modo documental.
 - Validar las citas no verifica que todas las afirmaciones de la respuesta estén
   respaldadas. Falta evaluación jurídica, cotejo de tablas, reformas posteriores,
   búsqueda semántica y pruebas de precisión antes de habilitarlo a clientes.
@@ -82,13 +82,10 @@ simulado; no se ha verificado una llamada real ni la calidad jurídica del model
 
 ## Diagnóstico del proveedor
 
-Si la generación falla, el chat conserva las fuentes y muestra un código:
-`OPENAI_AUTH` (clave rechazada), `OPENAI_QUOTA` (saldo/cuota),
-`OPENAI_RATE_LIMIT` (límite temporal), `OPENAI_ACCESS` (permisos),
-`OPENAI_MODEL` (modelo no disponible), `OPENAI_REQUEST` (configuración),
-`OPENAI_NETWORK`/`OPENAI_TIMEOUT` (conectividad), o un error de formato/citas.
-La terminal registra solo esa categoría y el estado HTTP; nunca imprime la clave,
-el texto completo del error del proveedor ni las preguntas para diagnosticarlo.
+Si falla la generación, el chat muestra un aviso breve junto con los pasajes
+documentales. La terminal registra solo la categoría del fallo y, cuando existe,
+el estado HTTP. Las preguntas, la clave y el cuerpo de error del proveedor quedan
+fuera de ese registro.
 
 La búsqueda reconoce referencias dentro de preguntas completas, por ejemplo
 «¿Qué establece el artículo 198 sobre el aguinaldo?». También elimina verbos

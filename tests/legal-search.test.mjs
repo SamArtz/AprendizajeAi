@@ -91,3 +91,22 @@ test('searches questions independently and keeps evidence from different laws an
   assert.deepEqual(result.matches, [labor, decree]);
   assert.deepEqual(result.missingReferences, []);
 });
+
+
+test('PEP queries reserve both parts of the status and service-denial provisions', async () => {
+  const document = { version: '2', documento_id: 'lavado-de-activos-decreto-426' };
+  const fragment = (articulo, parte) => ({ ...document, id: `${articulo}-${parte}`, articulo, parte });
+  const base = [fragment('15', 2), fragment('10', 2), fragment('19', 2)];
+  const required = [fragment('19', 1), fragment('19', 2), fragment('10', 1), fragment('10', 2)];
+  const client = { async query(sql, params) {
+    if (sql.includes('WITH versiones AS')) return { rows: base };
+    if (sql.includes('CROSS JOIN LATERAL')) return { rows: [] };
+    const requested = JSON.parse(params[0]).map(({ articulo, parte }) => `${articulo}-${parte}`);
+    assert.deepEqual(requested, required.map(row => row.id));
+    return { rows: required };
+  } };
+  const question = 'Si un exministro dejó su cargo hace tres años, ¿sigue sujeto al régimen PEP, qué diligencia procede y puede el banco negar el servicio por noticias?';
+  assert.equal(splitLegalQuestion(question).length, 3);
+  const { matches } = await searchLegalCorpus(client, question);
+  assert.deepEqual(matches.slice(0, 4).map(row => row.id), required.map(row => row.id));
+});

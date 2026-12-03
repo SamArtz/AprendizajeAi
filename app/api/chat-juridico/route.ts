@@ -4,7 +4,7 @@ import { getCurrentUser } from '../../../lib/auth';
 import { getPool } from '../../../lib/db';
 import { checkOrigin, isRateLimited } from '../../../lib/auth-request';
 import {
-  canUseLegalChat, canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer,
+  canUseLegalChat, canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer, buildDocumentaryAnswer,
   legalConversationId, legalProviderNotice, LegalProviderError, type LegalReply, type LegalSource,
 } from '../../../lib/legal-chat';
 import { searchLegalCorpus, splitLegalQuestion } from '../../../scripts/busqueda-juridica.mjs';
@@ -95,12 +95,12 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   };
   const eligible = matches.filter(match => match.tipo !== 'antecedente' && canGenerateLegalAnswer(match.habilitada_consultas));
   if (!eligible.length) return {
-    ...base, answer: 'Encontré fragmentos relacionados con tu consulta. Puedes revisarlos en las fuentes.',
+    ...base, ...buildDocumentaryAnswer(topics, sources),
     notice: withGaps('Modo documental: no se envió información a OpenAI.'),
   };
   if (!process.env.OPENAI_API_KEY) return {
-    ...base, answer: 'Encontré fragmentos relacionados. Para generar una explicación con IA, falta configurar OPENAI_API_KEY en el servidor.',
-    notice: withGaps('Consulta documental.'),
+    ...base, ...buildDocumentaryAnswer(topics, sources),
+    notice: withGaps('Consulta documental. Falta configurar OPENAI_API_KEY para generar una explicación.'),
   };
   const eligibleIds = new Set(eligible.map(match => `${match.version ?? ''}:${match.id}`));
   const notes = [...new Map(eligible.map(match => [match.version, { documento: match.titulo, notas: match.notas }])).values()];
@@ -113,7 +113,10 @@ async function answerQuestion(question: string, previousQuestions: string[], doc
   } catch (error) {
     const diagnostic = legalProviderNotice(error);
     console.error('Chat jurídico: fallo de proveedor', { code: diagnostic.code, status: error instanceof LegalProviderError ? error.status : undefined });
-    return { ...base, answer: diagnostic.message, notice: `Diagnóstico: OPENAI_${diagnostic.code.toUpperCase().replaceAll('-', '_')}. Se conservan las fuentes para revisión.` };
+    return {
+      ...base, ...buildDocumentaryAnswer(topics, sources),
+      notice: withGaps(`Consulta documental. ${diagnostic.message}`),
+    };
   }
 }
 
