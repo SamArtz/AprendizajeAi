@@ -291,11 +291,13 @@ export async function searchLegalCorpus(client, input, documentId = null, topics
     && (substitution || /\b(?:tope|l[ií]mite|salario b[aá]sico diario)\b/iu.test(input));
   const absences = laborScope && /\b(?:falt[oó]|faltas|ausenc\p{L}*|inasistenc\p{L}*)(?!\p{L})/iu.test(input)
     && /\b(?:desped\p{L}*|despid\p{L}*|indemniz\p{L}*)\b/iu.test(input);
+  const terminationBonus = laborScope && /\baguinaldo\b/iu.test(input) && /\b(?:despid\p{L}*|desped\p{L}*|terminaci[oó]n)\b/iu.test(input);
   const laborArticles = [
     ...(maternityDismissal ? ['113'] : []),
     ...(substitution ? ['6'] : []),
     ...(compensation ? ['58'] : []),
     ...(absences ? ['50'] : []),
+    ...(terminationBonus ? ['202'] : []),
     ...(laborScope && /\bdescont\p{L}*|\bdescuent\p{L}*/iu.test(input) && /\bsalari\p{L}*|\bprestacion\p{L}*|\bpago\b/iu.test(input) ? ['30'] : []),
     ...(laborScope && /\bvacaci[oó]n(?:es)?\s+proporcional(?:es)?\b/iu.test(input) ? ['187'] : []),
   ];

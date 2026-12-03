@@ -231,3 +231,14 @@ test('separates vacation payout and retrieves the specific article in a mixed la
   const {matches} = await searchLegalCorpus(client, question);
   assert.deepEqual(matches.slice(0, 3).map(row => row.articulo), ['50', '30', '187']);
 });
+
+test('retrieves article 202 for aguinaldo after dismissal', async () => {
+  const query = '¿Cómo calculo el salario y conserva el derecho al aguinaldo proporcional si fue despedido antes del 12 de diciembre?';
+  const fragment = articulo => ({ id: 'ct-' + articulo, articulo, parte: 1, version: '1', documento_id: 'codigo-trabajo' });
+  const client = { async query(sql, params) {
+    if (!sql.includes('WITH versiones')) return { rows: [] };
+    return { rows: params[1].length ? params[1].map(fragment) : [fragment('197')] };
+  } };
+  const { matches } = await searchLegalCorpus(client, query);
+  assert.equal(matches[0].articulo, '202');
+});
