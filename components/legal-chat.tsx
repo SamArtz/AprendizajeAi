@@ -174,8 +174,8 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     }
   }
 
-  return <main aria-label="Asistente jurídico" className="flex h-dvh flex-col bg-blue-50 text-slate-900">
-    <header className="shrink-0 border-t-[3px] border-t-blue-600 border-b border-b-blue-100 bg-white">
+  return <main aria-label="Asistente jurídico" className="flex h-dvh flex-col bg-[#eaf2ff] text-slate-900">
+    <header className="shrink-0 border-t-[3px] border-t-blue-600 border-b border-b-blue-100 bg-[#f2f7ff]">
       <nav aria-label="Área privada" className="flex min-h-16 items-center gap-3 px-4 sm:gap-8 sm:px-7">
         <Link href="/" className="inline-flex items-center gap-2 font-bold tracking-tight text-blue-950 sm:text-lg">
           <span className="hidden rounded-lg bg-blue-950 p-2 text-white sm:inline-flex"><Layers size={17} aria-hidden="true" /></span>adaptia<span className="-ml-1.5 text-blue-600">.</span>
@@ -189,7 +189,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     </header>
 
     <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-1">
-      <aside aria-label="Herramientas de consulta" className="flex min-h-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-white px-3 py-2 md:flex-nowrap md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6">
+      <aside aria-label="Herramientas de consulta" className="flex min-h-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-[#f2f7ff] px-3 py-2 md:flex-nowrap md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6">
         {allowed && <button type="button" disabled={busy || loadingConversation} onClick={newConsultation} className={sidebarAction + " bg-blue-900 text-white hover:bg-blue-800"}>
           <Plus size={17} aria-hidden="true" />Nueva consulta
         </button>}
@@ -217,7 +217,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                 <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-blue-900 px-4 py-3 text-sm leading-6 text-white">
                   <span className="sr-only">Tu pregunta: </span>{exchange.question}
                 </p>
-                <div className="space-y-3 rounded-2xl rounded-tl-sm border border-blue-100 bg-white p-4 shadow-sm shadow-blue-950/5 sm:p-5">
+                <div className="space-y-3 rounded-2xl rounded-tl-sm border border-blue-100 bg-[#f6f9ff] p-4 shadow-sm shadow-blue-950/5 sm:p-5">
                   <h2 className="text-sm font-semibold text-blue-900">{exchange.reply.generated ? 'Explicación con IA' : 'Consulta documental'}</h2>
                   <p className="whitespace-pre-wrap break-words text-base leading-7">{exchange.reply.answer}</p>
                   <p className="text-xs leading-5 text-slate-600">{exchange.reply.notice}</p>
@@ -240,12 +240,11 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
           </div>
         </div>
 
-        <div className={exchanges.length || busy ? 'mt-auto max-h-[55%] shrink-0 overflow-y-auto border-t border-blue-100 bg-white' : 'my-auto min-h-0 overflow-y-auto'}>
+        <div className={exchanges.length || busy ? 'mt-auto max-h-[55%] shrink-0 overflow-y-auto border-t border-blue-100 bg-[#edf5ff]' : 'my-auto min-h-0 overflow-y-auto'}>
           <div className="mx-auto max-w-6xl px-4 py-4 sm:px-8 sm:py-6">
             {!exchanges.length && !busy && <div className={`mb-5 flex items-start gap-3 sm:gap-4 ${styles.messageEnter}`}>
               <span className="inline-flex shrink-0 rounded-xl bg-blue-100 p-2.5 text-blue-800 sm:p-3"><Scale size={22} aria-hidden="true" /></span>
-              <div><h1 className="text-2xl font-semibold tracking-tight text-blue-950 sm:text-4xl">¿Qué necesitas investigar?</h1>
-              <p className="mt-1.5 text-sm leading-5 text-slate-600">Consulta la legislación salvadoreña disponible en la biblioteca.</p></div>
+              <h1 className="self-center text-2xl font-semibold tracking-tight text-blue-950 sm:text-4xl">¿Qué necesitas investigar?</h1>
             </div>}
             <form onSubmit={event => { event.preventDefault(); void send(); }}>
               {error && <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
@@ -253,7 +252,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
                 La consulta supera los {LEGAL_QUESTION_LIMIT} caracteres. Puedes editarla antes de enviarla.
               </p>}
               <label htmlFor="legal-question" className="sr-only">Pregunta jurídica</label>
-              <div className="flex items-end gap-3 rounded-2xl border border-blue-200 bg-white p-3 shadow-sm shadow-blue-950/5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+              <div className="flex items-end gap-3 rounded-2xl border border-blue-200 bg-[#f6faff] p-3 shadow-sm shadow-blue-950/5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
                 <textarea ref={input} id="legal-question" value={question} onChange={event => setQuestion(event.target.value)}
                   onKeyDown={event => {
                     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -280,7 +279,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
             </form>
             {!exchanges.length && !busy && <div className="mt-5 grid gap-2 sm:grid-cols-3" aria-label="Ejemplos de consulta">
               {examples.map(example => <button key={example} type="button" onClick={() => void send(example)}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-blue-100 bg-white px-3 py-2.5 text-left text-sm text-blue-900 transition-colors hover:border-blue-300 hover:bg-blue-50">
+                className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-blue-100 bg-[#f6f9ff] px-3 py-2.5 text-left text-sm text-blue-900 transition-colors hover:border-blue-300 hover:bg-blue-50">
                 {example}<ArrowUpRight size={15} className="shrink-0 text-blue-600" aria-hidden="true" />
               </button>)}
             </div>}
