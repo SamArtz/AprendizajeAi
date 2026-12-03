@@ -7,7 +7,7 @@ import {
   canUseLegalChat, canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer,
   legalConversationId, legalProviderNotice, LegalProviderError, type LegalReply, type LegalSource,
 } from '../../../lib/legal-chat';
-import { searchLegalCorpus, searchLibrary } from '../../../scripts/busqueda-juridica.mjs';
+import { searchLegalCorpus } from '../../../scripts/busqueda-juridica.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -62,24 +62,11 @@ type Match = LegalSource & { tipo?: string; habilitada_consultas: boolean; notas
 
 async function answerQuestion(question: string, previousQuestions: string[], documentId?: string): Promise<LegalReply> {
   const pool = getPool();
-  let matches: Match[];
-  let ambiguous = false;
-  if (documentId) {
-    const { version, matches: scoped } = await searchLibrary(pool, question, documentId);
-    const { rows } = version ? await pool.query(
-      "SELECT documento_original->'notas_legales' AS notas FROM biblioteca_juridica.versiones WHERE id=$1", [version.id],
-    ) : { rows: [] };
-    matches = scoped.slice(0, 8).map((fragment: LegalSource) => ({
-      ...fragment, titulo: version.titulo, version: String(version.id), archivo_pdf: version.fuente?.archivo_pdf,
-      tipo: version.fuente?.tipo, habilitada_consultas: version.habilitada_consultas, notas: rows[0]?.notas,
-    }));
-  } else {
-    const lastQuestion = previousQuestions.at(-1);
-    const contextual = lastQuestion && /^(?:¿\s*)?(?:y\b|entonces\b|en ese caso\b)/iu.test(question);
-    const searchText = contextual && !/\bart(?:[íi]culos?|\.)?\s*\d/iu.test(lastQuestion)
-      ? `${question} ${lastQuestion}`.slice(0, 500) : question;
-    ({ matches, ambiguous } = await searchLegalCorpus(pool, searchText));
-  }
+  const lastQuestion = previousQuestions.at(-1);
+  const contextual = lastQuestion && /^(?:¿\s*)?(?:y\b|entonces\b|en ese caso\b)/iu.test(question);
+  const searchText = contextual && !/\bart(?:[íi]culos?|\.)?\s*\d/iu.test(lastQuestion)
+    ? `${question} ${lastQuestion}`.slice(0, 500) : question;
+  const { matches, ambiguous }: { matches: Match[]; ambiguous: boolean } = await searchLegalCorpus(pool, searchText, documentId);
 
   const sources = matches.map(({ id, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }) => (
     { id, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }

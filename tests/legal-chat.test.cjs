@@ -31,6 +31,8 @@ test('provider uses server credentials, no stored response, bounded sources and 
    assert.equal(url,'https://api.openai.com/v1/responses');
    const body=JSON.parse(options.body);assert.equal(body.store,false);
    assert(body.instructions.includes('pendiente de verificar'));
+   assert(body.instructions.includes('Los artículos recuperados en esta consulta no contienen ese dato específico'));
+   assert(body.instructions.includes('prioriza la disposición que describe los hechos concretos'));
    assert(body.input.includes('Nota legal'));
    assert.deepEqual(body.text.format.schema.properties.citations.items.enum,[source.id]);
    return response({answer:'Según el fragmento…',citations:[source.id],insufficient:false});
