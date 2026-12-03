@@ -6,6 +6,7 @@ import { ArrowUp, ArrowUpRight, BookOpen, FileText, History, Layers, LoaderCircl
 import type { LegalReply } from '../lib/legal-chat';
 import { LEGAL_QUESTION_LIMIT } from '../lib/legal-limits';
 import AuthNav from './auth-nav';
+import styles from './legal-chat.module.css';
 
 type LegalDocument = { id: string; titulo: string; edicion: string; archivo_pdf?: string | null };
 type Exchange = { question: string; reply: LegalReply };
@@ -25,6 +26,9 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<Panel>({ kind: 'library' });
   const transcript = useRef<HTMLDivElement>(null);
+  const latestExchange = useRef<HTMLElement>(null);
+  const pending = useRef<HTMLParagraphElement>(null);
+  const scrollTarget = useRef<'latest' | 'pending' | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const controller = useRef<AbortController | null>(null);
@@ -49,12 +53,20 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     return () => request.abort();
   }, [allowed]);
   useEffect(() => {
-    if (!(exchanges.length || busy) || !transcript.current) return;
-    transcript.current.scrollTo({
-      top: transcript.current.scrollHeight,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    const container = transcript.current;
+    const target = scrollTarget.current === 'latest' ? latestExchange.current
+      : scrollTarget.current === 'pending' ? pending.current : null;
+    if (!container || !target) return;
+    const frame = requestAnimationFrame(() => {
+      scrollTarget.current = null;
+      const top = container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - 20;
+      container.scrollTo({
+        top,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
     });
-  }, [exchanges.length, busy]);
+    return () => cancelAnimationFrame(frame);
+  }, [exchanges, busy]);
 
   function openPanel(next: Panel) {
     setPanel(next);
@@ -62,11 +74,12 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
   }
 
   function newConsultation() {
+    scrollTarget.current = null;
     setConversationId(undefined);
     setQuestion('');
     setExchanges([]);
     setError('');
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   }
 
   async function openConversation(id: string) {
@@ -76,6 +89,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
       const response = await fetch(`/api/chat-juridico?id=${id}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
+      scrollTarget.current = 'latest';
       setConversationId(id);
       setExchanges(data.exchanges);
       setQuestion('');
@@ -111,11 +125,11 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
       {conversations.map(entry => <li key={entry.id} className="flex items-center gap-1">
         <button type="button" disabled={busy || loadingConversation} onClick={() => void openConversation(entry.id)}
           aria-current={entry.id === conversationId ? 'true' : undefined}
-          className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm text-blue-950 hover:bg-blue-50 aria-current:bg-blue-100 disabled:opacity-60"
+          className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm text-blue-950 transition-colors hover:bg-blue-50 aria-current:bg-blue-100 disabled:opacity-60"
           title={entry.titulo}>{entry.titulo}</button>
         <button type="button" disabled={busy || loadingConversation} onClick={() => void deleteConversation(entry)}
           aria-label={`Eliminar conversación: ${entry.titulo}`}
-          className="shrink-0 rounded-md p-2 text-slate-600 hover:bg-red-50 hover:text-red-800 disabled:opacity-60">
+          className="shrink-0 rounded-md p-2 text-slate-600 transition-colors hover:bg-red-50 hover:text-red-800 disabled:opacity-60">
           <Trash2 size={15} aria-hidden="true" />
         </button>
       </li>)}
@@ -127,6 +141,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
     if (loadingConversation || controller.current || text.length < 3 || text.length > LEGAL_QUESTION_LIMIT) return;
     const request = new AbortController();
     controller.current = request;
+    scrollTarget.current = 'pending';
     setQuestion(text);
     setBusy(true);
     setError('');
@@ -139,11 +154,17 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No se pudo completar la consulta.');
+      const scroll = transcript.current;
+      if (!scroll || scrollTarget.current === 'pending'
+        || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 96) {
+        scrollTarget.current = 'latest';
+      }
       setConversationId(data.conversation.id);
       setConversations(current => [data.conversation, ...current.filter(entry => entry.id !== data.conversation.id)]);
       setExchanges(data.exchanges);
       setQuestion('');
     } catch (e) {
+      scrollTarget.current = null;
       if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'No se pudo conectar.');
     } finally {
       controller.current = null;
@@ -189,27 +210,31 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
       {allowed ? <section aria-label="Consultas jurídicas" className="flex min-h-0 min-w-0 flex-col">
         <div ref={transcript} className="min-h-0 overflow-y-auto overscroll-contain">
           <div aria-live="polite" aria-relevant="additions text" className={exchanges.length || busy ? 'mx-auto max-w-6xl space-y-7 px-4 py-6 sm:px-8' : undefined}>
-            {exchanges.map((exchange, index) => <article key={index} className="space-y-3">
-              <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-blue-900 px-4 py-3 text-sm leading-6 text-white">
-                <span className="sr-only">Tu pregunta: </span>{exchange.question}
-              </p>
-              <div className="space-y-3 rounded-2xl rounded-tl-sm border border-blue-100 bg-white p-4 shadow-sm shadow-blue-950/5 sm:p-5">
-                <h2 className="text-sm font-semibold text-blue-900">{exchange.reply.generated ? 'Explicación con IA' : 'Consulta documental'}</h2>
-                <p className="whitespace-pre-wrap break-words text-base leading-7">{exchange.reply.answer}</p>
-                <p className="text-xs leading-5 text-slate-600">{exchange.reply.notice}</p>
-                {exchange.reply.sources.length > 0 && <button
-                  type="button"
-                  onClick={() => openPanel({ kind: 'sources', reply: exchange.reply })}
-                  className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-100"
-                >
-                  <FileText size={15} aria-hidden="true" />Ver fuentes ({exchange.reply.sources.length})
-                </button>}
-                {exchange.reply.retrievedCount !== undefined && exchange.reply.retrievedCount > 0 && (
-                  <p className="text-xs text-slate-600">{exchange.reply.retrievedCount} fragmentos recuperados para la consulta.</p>
-                )}
-              </div>
-            </article>)}
-            {busy && <p role="status" className="flex items-center gap-2 text-sm text-blue-800">
+            {exchanges.map((exchange, index) => {
+              const latest = index === exchanges.length - 1;
+              return <article key={`${conversationId}-${index}`} ref={latest ? latestExchange : undefined}
+                className={`space-y-3 ${latest ? styles.messageEnter : ''}`}>
+                <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-blue-900 px-4 py-3 text-sm leading-6 text-white">
+                  <span className="sr-only">Tu pregunta: </span>{exchange.question}
+                </p>
+                <div className="space-y-3 rounded-2xl rounded-tl-sm border border-blue-100 bg-white p-4 shadow-sm shadow-blue-950/5 sm:p-5">
+                  <h2 className="text-sm font-semibold text-blue-900">{exchange.reply.generated ? 'Explicación con IA' : 'Consulta documental'}</h2>
+                  <p className="whitespace-pre-wrap break-words text-base leading-7">{exchange.reply.answer}</p>
+                  <p className="text-xs leading-5 text-slate-600">{exchange.reply.notice}</p>
+                  {exchange.reply.sources.length > 0 && <button
+                    type="button"
+                    onClick={() => openPanel({ kind: 'sources', reply: exchange.reply })}
+                    className="inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-900 hover:bg-blue-100"
+                  >
+                    <FileText size={15} aria-hidden="true" />Ver fuentes ({exchange.reply.sources.length})
+                  </button>}
+                  {exchange.reply.retrievedCount !== undefined && exchange.reply.retrievedCount > 0 && (
+                    <p className="text-xs text-slate-600">{exchange.reply.retrievedCount} fragmentos recuperados para la consulta.</p>
+                  )}
+                </div>
+              </article>;
+            })}
+            {busy && <p ref={pending} role="status" className={`flex items-center gap-2 text-sm text-blue-800 ${styles.messageEnter}`}>
               <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Buscando fuentes…
             </p>}
           </div>
@@ -217,7 +242,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
 
         <div className={exchanges.length || busy ? 'mt-auto max-h-[55%] shrink-0 overflow-y-auto border-t border-blue-100 bg-white' : 'my-auto min-h-0 overflow-y-auto'}>
           <div className="mx-auto max-w-6xl px-4 py-4 sm:px-8 sm:py-6">
-            {!exchanges.length && !busy && <div className="mb-5 flex items-start gap-3 sm:gap-4">
+            {!exchanges.length && !busy && <div className={`mb-5 flex items-start gap-3 sm:gap-4 ${styles.messageEnter}`}>
               <span className="inline-flex shrink-0 rounded-xl bg-blue-100 p-2.5 text-blue-800 sm:p-3"><Scale size={22} aria-hidden="true" /></span>
               <div><h1 className="text-2xl font-semibold tracking-tight text-blue-950 sm:text-4xl">¿Qué necesitas investigar?</h1>
               <p className="mt-1.5 text-sm leading-5 text-slate-600">Consulta la legislación salvadoreña disponible en la biblioteca.</p></div>
@@ -230,15 +255,21 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
               <label htmlFor="legal-question" className="sr-only">Pregunta jurídica</label>
               <div className="flex items-end gap-3 rounded-2xl border border-blue-200 bg-white p-3 shadow-sm shadow-blue-950/5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
                 <textarea ref={input} id="legal-question" value={question} onChange={event => setQuestion(event.target.value)}
-                  disabled={busy || loadingConversation} rows={2} placeholder="Escribe una pregunta o indica un artículo…"
-                  className="min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-base leading-6 placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
-                <button type="submit" disabled={busy || loadingConversation || question.trim().length < 3 || question.trim().length > LEGAL_QUESTION_LIMIT} aria-label="Enviar consulta"
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }}
+                  disabled={busy || loadingConversation} rows={3} placeholder="Escribe una pregunta o indica un artículo…"
+                  className="min-h-24 min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-base sm:min-h-28 leading-6 placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
+                <button type="submit" disabled={busy || loadingConversation || question.trim().length < 3 || question.trim().length > LEGAL_QUESTION_LIMIT} aria-label="Enviar consulta" title="Enviar consulta (Enter)"
                   className="rounded-lg bg-blue-800 p-2.5 text-white hover:bg-blue-900 disabled:opacity-45">
                   <ArrowUp size={19} aria-hidden="true" />
                 </button>
               </div>
-              <div className="mt-2 flex items-start justify-between gap-3 px-1 text-xs leading-5 text-slate-600">
-                <details>
+              <div className="mt-2 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-1 text-xs leading-5 text-slate-600">
+                <p className="order-3 hidden sm:order-none sm:block">Enter para enviar · Mayús+Enter para nueva línea</p>
+                <details className={styles.disclosure}>
                   <summary>Privacidad de las consultas</summary>
                   <p className="mt-1">Tu historial se guarda en tu cuenta. Si la IA está activada, se envían a OpenAI la consulta, preguntas recientes de esta conversación y los fragmentos recuperados. Usa casos ficticios, sin datos de clientes.</p>
                 </details>
@@ -261,7 +292,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
       </section>}
     </div>
 
-    <dialog ref={dialog} aria-labelledby="legal-panel-title" className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-2xl border-l border-blue-100 bg-blue-50 text-slate-900 shadow-xl backdrop:bg-blue-950/25">
+    <dialog ref={dialog} aria-labelledby="legal-panel-title" className={`${styles.drawer} fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-2xl border-l border-blue-100 bg-blue-50 text-slate-900 shadow-xl backdrop:bg-blue-950/25`}>
       <div className="flex h-full flex-col">
         <header className="flex items-start justify-between gap-4 border-b border-blue-100 bg-white px-5 py-4 sm:px-6">
           <div>
@@ -283,7 +314,7 @@ export default function LegalChat({ allowed, documents }: { allowed: boolean; do
             {allowed && <p className="text-sm leading-6 text-slate-700">Consulta un tema o artículo para recuperar los fragmentos y sus páginas en el PDF.</p>}
           </> : <>
             <p className="text-xs leading-5 text-slate-600">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
-            {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className="rounded-xl border border-blue-100 bg-white">
+            {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className={`rounded-xl border border-blue-100 bg-white ${styles.disclosure}`}>
               <summary className="px-4 py-3 text-sm font-semibold text-blue-900">
                 Artículo {source.articulo}{source.titulo && ` · ${source.titulo}`}<span className="ml-2 text-xs font-normal text-slate-600">{source.archivo_pdf ?? 'PDF'} p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
               </summary>

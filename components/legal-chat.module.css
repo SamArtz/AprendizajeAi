@@ -1,0 +1,64 @@
+@media (prefers-reduced-motion: no-preference) {
+  .messageEnter {
+    animation: message-enter 230ms cubic-bezier(.2, .75, .25, 1) both;
+  }
+
+  .drawer {
+    opacity: 0;
+    transform: translateX(1.75rem);
+    transition: opacity 200ms ease, transform 240ms cubic-bezier(.2, .75, .25, 1),
+      display 240ms allow-discrete, overlay 240ms allow-discrete;
+  }
+
+  .drawer[open] {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .drawer::backdrop {
+    opacity: 0;
+    transition: opacity 200ms ease, display 240ms allow-discrete, overlay 240ms allow-discrete;
+  }
+
+  .drawer[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .drawer[open] {
+      opacity: 0;
+      transform: translateX(1.75rem);
+    }
+
+    .drawer[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .disclosure::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size 220ms ease, opacity 180ms ease, content-visibility 220ms allow-discrete;
+    }
+
+    .disclosure[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
