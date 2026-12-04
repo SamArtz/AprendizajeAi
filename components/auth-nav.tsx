@@ -27,7 +27,7 @@ export default function AuthNav({ profileOnly = false }: { profileOnly?: boolean
     }
   }
 
-  const logoutButton = <button disabled={busy} onClick={logout} className="inline-flex items-center gap-2 text-xs text-slate-600 disabled:opacity-50">
+  const logoutButton = <button disabled={busy} onClick={logout} className="inline-flex items-center gap-2 text-xs text-inherit disabled:opacity-50">
     <LogOut size={15} aria-hidden="true" />{busy ? 'Cerrando…' : 'Cerrar sesión'}
   </button>;
   const logoutError = error && <p role="alert" className="text-xs text-red-700">No se pudo cerrar sesión. Reintenta.</p>;
@@ -39,7 +39,7 @@ export default function AuthNav({ profileOnly = false }: { profileOnly?: boolean
         <span className="sr-only">Perfil de </span><span className="min-w-0 flex-1 truncate" title={user.nombre}>{user.nombre}</span>
         <ChevronUp size={16} aria-hidden="true" className="shrink-0 rotate-180 md:rotate-0" />
       </summary>
-      <div className="absolute inset-x-0 top-full mt-1 grid gap-3 rounded-lg border border-[#d0ddeb] bg-[#f9f8f6] p-4 text-black shadow-lg md:top-auto md:bottom-full md:mt-0 md:mb-2">
+      <div className="absolute inset-x-0 top-full mt-1 grid gap-3 rounded-lg border border-[#344459] bg-[#192a40] p-4 text-[#f9f8f6] shadow-lg md:top-auto md:bottom-full md:mt-0 md:mb-2">
         {logoutButton}{logoutError}
       </div>
     </details>;

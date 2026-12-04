@@ -1,3 +1,10 @@
+@font-face {
+  font-family: 'Adaptia Geist';
+  src: url('next/dist/next-devtools/server/font/geist-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .messageEnter {
     animation: message-enter 230ms cubic-bezier(.2, .75, .25, 1) both;
@@ -64,6 +71,7 @@
 }
 
 .workspace {
+  font-family: 'Adaptia Geist', system-ui, sans-serif;
   padding: clamp(.5rem, 2vw, 1.75rem);
   color: #17243a;
   background: #0c1525;
@@ -80,8 +88,6 @@
   border: 1px solid var(--adaptia-line);
   border-radius: clamp(1rem, 2vw, 1.75rem);
   background: #101c30;
-  box-shadow: 0 24px 65px #09101d55;
-  backdrop-filter: blur(24px) saturate(135%);
 }
 
 .glassHeader {
@@ -90,7 +96,7 @@
 }
 
 .glassSidebar {
-  background: linear-gradient(160deg, #142238, #101c30);
+  background: #142238;
 }
 
 .glassSidebar {
@@ -112,7 +118,7 @@
 }
 
 .glassContent {
-  background: linear-gradient(140deg, #16263e, #101c30);
+  background: #101c30;
 }
 
 .hero {
@@ -127,28 +133,12 @@
   border: 1px solid var(--adaptia-line);
   border-radius: 1.45rem;
   padding: clamp(1.2rem, 4vw, 2.8rem);
-  background:
-    radial-gradient(ellipse at 95% 2%, #304562 0%, transparent 52%),
-    linear-gradient(128deg, #14223a 12%, #1b2d47 70%, #253a56);
-  box-shadow: inset 0 0 0 1px #386ca530, 0 8px 24px #234c8212;
-}
-
-.hero::after {
-  position: absolute;
-  z-index: -1;
-  inset: -125% -37% -96% 54%;
-  border: 1px solid #f9f8f64d;
-  border-radius: 50%;
-  background: linear-gradient(120deg, #f9f8f629, #f9f8f606);
-  box-shadow: -15px 0 65px #f9f8f626, inset -20px 0 65px #f9f8f622;
-  transform: rotate(-26deg);
-  content: '';
-  pointer-events: none;
+  background: #16263c;
 }
 
 .heroTitle {
   max-width: 14ch;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 550;
   font-size: clamp(2rem, 5.8vw, 4.9rem);
   line-height: .99;
   letter-spacing: -.055em;
@@ -161,8 +151,6 @@
 .glassComposer {
   border: 1px solid #f9f8f6;
   background: var(--adaptia-off-white);
-  box-shadow: 0 8px 26px #234c8213, inset 0 0 0 1px #476d9e2b;
-  backdrop-filter: blur(12px);
 }
 
 .glassComposer:focus-within {

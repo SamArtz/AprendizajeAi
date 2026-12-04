@@ -120,16 +120,16 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
 
   const history = <>
     {historyError && <p role="alert" className="px-2 text-xs leading-5 text-red-800">{historyError}</p>}
-    {!historyError && !conversations.length && <p className="px-2 text-sm text-slate-600">Aún no hay conversaciones.</p>}
+    {!historyError && !conversations.length && <p className="px-2 text-sm text-[#bfcbda]">Aún no hay conversaciones.</p>}
     <ul className="space-y-1">
       {conversations.map(entry => <li key={entry.id} className="flex items-center gap-1">
         <button type="button" disabled={busy || loadingConversation} onClick={() => void openConversation(entry.id)}
           aria-current={entry.id === conversationId ? 'true' : undefined}
-          className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm text-[#172c4b] transition-colors hover:bg-[#dfebf9] aria-current:bg-[#cfdef2] disabled:opacity-60"
+          className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm text-inherit transition-colors hover:bg-[#293e56] aria-current:bg-[#293e56] disabled:opacity-60"
           title={entry.titulo}>{entry.titulo}</button>
         <button type="button" disabled={busy || loadingConversation} onClick={() => void deleteConversation(entry)}
           aria-label={`Eliminar conversación: ${entry.titulo}`}
-          className="shrink-0 rounded-md p-2 text-slate-600 transition-colors hover:bg-red-50 hover:text-red-800 disabled:opacity-60">
+          className="shrink-0 rounded-md p-2 text-[#bfcbda] transition-colors hover:bg-red-50 hover:text-red-800 disabled:opacity-60">
           <Trash2 size={15} aria-hidden="true" />
         </button>
       </li>)}
@@ -291,41 +291,41 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
 
     </div>
 
-    <dialog ref={dialog} aria-labelledby="legal-panel-title" className={`${styles.drawer} fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-2xl border-l border-[#d0ddeb] bg-[#dfebf9] text-slate-900 shadow-xl backdrop:bg-[#172c4b]/25`}>
+    <dialog ref={dialog} aria-labelledby="legal-panel-title" className={`${styles.drawer} fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-2xl border-l border-[#344459] bg-[#101c30] text-[#f9f8f6] shadow-xl backdrop:bg-[#172c4b]/25`}>
       <div className="flex h-full flex-col">
-        <header className="flex items-start justify-between gap-4 border-b border-[#d0ddeb] bg-(--adaptia-off-white) px-5 py-4 sm:px-6">
+        <header className="flex items-start justify-between gap-4 border-b border-[#344459] bg-[#192a40] px-5 py-4 sm:px-6">
           <div>
-            <h2 id="legal-panel-title" className="text-xl font-semibold tracking-tight text-[#172c4b]">{panel.kind === 'library' ? 'Biblioteca' : panel.kind === 'history' ? 'Historial' : 'Fuentes de la consulta'}</h2>
+            <h2 id="legal-panel-title" className="text-xl font-semibold tracking-tight text-[#f9f8f6]">{panel.kind === 'library' ? 'Biblioteca' : panel.kind === 'history' ? 'Historial' : 'Fuentes de la consulta'}</h2>
           </div>
           <form method="dialog">
-            <button aria-label="Cerrar panel" className="rounded-md p-2 text-[#2a4364] hover:bg-[#dfebf9]"><X size={19} aria-hidden="true" /></button>
+            <button aria-label="Cerrar panel" className="rounded-md p-2 text-[#f9f8f6] hover:bg-[#293e56]"><X size={19} aria-hidden="true" /></button>
           </form>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           {panel.kind === 'history' ? history : panel.kind === 'library' ? <>
-            <details className={`rounded-xl border border-[#d0ddeb] bg-(--adaptia-off-white) p-3 text-sm leading-6 ${styles.disclosure}`}>
+            <details className={`rounded-xl border border-[#344459] bg-[#192a40] p-3 text-sm leading-6 ${styles.disclosure}`}>
               <summary>Privacidad de las consultas</summary>
               <p className="mt-1">{signedIn ? "Tu historial se guarda en tu cuenta." : "Como visitante, tus consultas se muestran en esta página y se pierden al recargar. Cada consulta se procesa por separado."} Si la IA está activada, se envían a OpenAI la consulta y los fragmentos recuperados{signedIn ? ", además de preguntas recientes de esta conversación" : ""}. Usa casos ficticios, sin datos de clientes.</p>
             </details>
             {documents.length > 0 && <ul className="space-y-2">
-              {documents.map(entry => <li key={entry.id} className="rounded-xl border border-[#d0ddeb] bg-(--adaptia-off-white) p-3">
-                <p className="font-semibold text-[#172c4b]">{entry.titulo}</p>
-                <p className="mt-1 text-sm text-slate-700">Edición {entry.edicion}</p>
+              {documents.map(entry => <li key={entry.id} className="rounded-xl border border-[#344459] bg-[#192a40] p-3">
+                <p className="font-semibold text-[#f9f8f6]">{entry.titulo}</p>
+                <p className="mt-1 text-sm text-[#c5cfdd]">Edición {entry.edicion}</p>
               </li>)}
             </ul>}
-            <p className="text-sm leading-6 text-slate-700"><strong>Biblioteca pendiente de revisión.</strong> Esta prueba no acredita la vigencia actual de las normas ni sustituye el análisis profesional.</p>
+            <p className="text-sm leading-6 text-[#c5cfdd]"><strong>Biblioteca pendiente de revisión.</strong> Esta prueba no acredita la vigencia actual de las normas ni sustituye el análisis profesional.</p>
 
           </> : <>
-            <p className="text-xs leading-5 text-slate-600">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
-            {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className={`rounded-xl border border-[#d0ddeb] bg-(--adaptia-off-white) ${styles.disclosure}`}>
-              <summary className="px-4 py-3 text-sm font-semibold text-[#2a4364]">
-                Artículo {source.articulo}{source.titulo && ` · ${source.titulo}`}<span className="ml-2 text-xs font-normal text-slate-600">{source.archivo_pdf ?? 'PDF'} p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
+            <p className="text-xs leading-5 text-[#bfcbda]">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
+            {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className={`rounded-xl border border-[#344459] bg-[#192a40] ${styles.disclosure}`}>
+              <summary className="px-4 py-3 text-sm font-semibold text-[#f9f8f6]">
+                Artículo {source.articulo}{source.titulo && ` · ${source.titulo}`}<span className="ml-2 text-xs font-normal text-[#bfcbda]">{source.archivo_pdf ?? 'PDF'} p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
               </summary>
-              {source.extracts?.length ? <div className="space-y-2 border-t border-[#d0ddeb] bg-[#dfebf9] px-4 py-3 text-sm leading-6">
-                <p className="font-medium text-[#172c4b]">Pasajes citados</p>
+              {source.extracts?.length ? <div className="space-y-2 border-t border-[#344459] bg-[#101c30] px-4 py-3 text-sm leading-6">
+                <p className="font-medium text-[#f9f8f6]">Pasajes citados</p>
                 {source.extracts.map(extract => <blockquote key={extract} className="break-words border-l-2 border-[#bccfe5] pl-3">{extract}</blockquote>)}
               </div> : null}
-              <p className="whitespace-pre-wrap break-words border-t border-[#d0ddeb] px-4 py-3 text-base leading-7">{source.texto}</p>
+              <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-base leading-7">{source.texto}</p>
             </details>)}
           </>}
         </div>
