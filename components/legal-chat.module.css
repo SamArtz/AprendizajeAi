@@ -62,3 +62,115 @@
     transform: translateY(0);
   }
 }
+
+.workspace {
+  padding: clamp(.5rem, 2vw, 1.75rem);
+  color: #17243a;
+  background: #0c1525;
+  --adaptia-line: #f9f8f62b;
+  --adaptia-off-white: #f9f8f6;
+}
+
+.glassFrame {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--adaptia-line);
+  border-radius: clamp(1rem, 2vw, 1.75rem);
+  background: #101c30;
+  box-shadow: 0 24px 65px #09101d55;
+  backdrop-filter: blur(24px) saturate(135%);
+}
+
+.glassHeader {
+  border-bottom: 1px solid var(--adaptia-line);
+  background: #132136;
+}
+
+.glassSidebar {
+  background: linear-gradient(160deg, #142238, #101c30);
+}
+
+.glassSidebar {
+  color: var(--adaptia-off-white);
+}
+
+.glassSidebar li button,
+.glassSidebar section p {
+  color: inherit;
+}
+
+.glassSidebar li button:hover,
+.glassSidebar li button[aria-current="true"] {
+  background: #f9f8f621;
+}
+
+.glassSidebar section [role="alert"] {
+  color: #ffb9b9;
+}
+
+.glassContent {
+  background: linear-gradient(140deg, #16263e, #101c30);
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  color: var(--adaptia-off-white);
+  overflow: hidden;
+  display: flex;
+  min-height: clamp(11rem, 27vh, 17rem);
+  flex-direction: column;
+  justify-content: flex-end;
+  border: 1px solid var(--adaptia-line);
+  border-radius: 1.45rem;
+  padding: clamp(1.2rem, 4vw, 2.8rem);
+  background:
+    radial-gradient(ellipse at 95% 2%, #304562 0%, transparent 52%),
+    linear-gradient(128deg, #14223a 12%, #1b2d47 70%, #253a56);
+  box-shadow: inset 0 0 0 1px #386ca530, 0 8px 24px #234c8212;
+}
+
+.hero::after {
+  position: absolute;
+  z-index: -1;
+  inset: -125% -37% -96% 54%;
+  border: 1px solid #f9f8f64d;
+  border-radius: 50%;
+  background: linear-gradient(120deg, #f9f8f629, #f9f8f606);
+  box-shadow: -15px 0 65px #f9f8f626, inset -20px 0 65px #f9f8f622;
+  transform: rotate(-26deg);
+  content: '';
+  pointer-events: none;
+}
+
+.heroTitle {
+  max-width: 14ch;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 5.8vw, 4.9rem);
+  line-height: .99;
+  letter-spacing: -.055em;
+}
+
+.conversationComposer {
+  background: #111f34;
+}
+
+.glassComposer {
+  border: 1px solid #f9f8f6;
+  background: var(--adaptia-off-white);
+  box-shadow: 0 8px 26px #234c8213, inset 0 0 0 1px #476d9e2b;
+  backdrop-filter: blur(12px);
+}
+
+.glassComposer:focus-within {
+  box-shadow: 0 0 0 2px #4072ae, 0 8px 26px #234c8216;
+}
+
+@media (max-width: 767px) {
+  .hero {
+    min-height: 10.25rem;
+  }
+}

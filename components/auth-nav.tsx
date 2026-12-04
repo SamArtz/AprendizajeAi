@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, CircleUserRound, LogOut } from 'lucide-react';
+import { ArrowUpRight, ChevronUp, CircleUserRound, LogOut } from 'lucide-react';
 import { useAuth } from './auth-provider';
 
 export default function AuthNav({ profileOnly = false }: { profileOnly?: boolean }) {
@@ -33,12 +33,13 @@ export default function AuthNav({ profileOnly = false }: { profileOnly?: boolean
   const logoutError = error && <p role="alert" className="text-xs text-red-700">No se pudo cerrar sesión. Reintenta.</p>;
 
   if (profileOnly) {
-    return user && <details className="relative z-10 shrink-0">
-      <summary className="flex list-none items-center rounded-full p-2 text-blue-900 hover:bg-blue-50 [&::-webkit-details-marker]:hidden">
-        <CircleUserRound size={21} aria-hidden="true" /><span className="sr-only">Perfil</span>
+    return user && <details className="relative z-10 w-full min-w-0 md:mt-auto md:border-t md:border-white/15 md:pt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-2 text-sm text-[#f9f8f6] hover:bg-white/10 [&::-webkit-details-marker]:hidden">
+        <CircleUserRound size={21} aria-hidden="true" className="shrink-0" />
+        <span className="sr-only">Perfil de </span><span className="min-w-0 flex-1 truncate" title={user.nombre}>{user.nombre}</span>
+        <ChevronUp size={16} aria-hidden="true" className="shrink-0 rotate-180 md:rotate-0" />
       </summary>
-      <div className="absolute right-0 top-full grid w-52 gap-3 rounded-lg border border-blue-100 bg-white p-4 shadow-sm">
-        <p className="break-words text-sm font-medium">{user.nombre}</p>
+      <div className="absolute inset-x-0 top-full mt-1 grid gap-3 rounded-lg border border-[#d0ddeb] bg-[#f9f8f6] p-4 text-black shadow-lg md:top-auto md:bottom-full md:mt-0 md:mb-2">
         {logoutButton}{logoutError}
       </div>
     </details>;
