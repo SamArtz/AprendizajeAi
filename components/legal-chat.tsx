@@ -305,7 +305,7 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
           {panel.kind === 'history' ? history : panel.kind === 'library' ? <>
             <details className={`rounded-xl border border-[#344459] bg-[#192a40] p-3 text-sm leading-6 ${styles.disclosure}`}>
               <summary>Privacidad de las consultas</summary>
-              <p className="mt-1">{signedIn ? "Tu historial se guarda en tu cuenta." : "Como visitante, tus consultas se muestran en esta página y se pierden al recargar. Cada consulta se procesa por separado."} Si la IA está activada, se envían a OpenAI la consulta y los fragmentos recuperados{signedIn ? ", además de preguntas recientes de esta conversación" : ""}. Usa casos ficticios, sin datos de clientes.</p>
+              <p className="mt-1">{signedIn ? "Tu historial se guarda en tu cuenta." : "Como visitante, tus consultas se muestran en esta página y se pierden al recargar. Cada consulta se procesa por separado."} Si la IA está activada, se envían al proveedor de IA configurado la consulta y los fragmentos recuperados{signedIn ? ", además de preguntas recientes de esta conversación" : ""}. Usa casos ficticios, sin datos de clientes.</p>
             </details>
             {documents.length > 0 && <ul className="space-y-2">
               {documents.map(entry => <li key={entry.id} className="rounded-xl border border-[#344459] bg-[#192a40] p-3">
@@ -319,7 +319,7 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
             <p className="text-xs leading-5 text-[#bfcbda]">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
             {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className={`rounded-xl border border-[#344459] bg-[#192a40] ${styles.disclosure}`}>
               <summary className="px-4 py-3 text-sm font-semibold text-[#f9f8f6]">
-                Artículo {source.articulo}{source.titulo && ` · ${source.titulo}`}<span className="ml-2 text-xs font-normal text-[#bfcbda]">{source.archivo_pdf ?? 'PDF'} p. {source.paginas_pdf.join(', ')} · parte {source.parte}/{source.total_partes}</span>
+                {source.articulo ? `Artículo ${source.articulo}${source.titulo ? ' · ' + source.titulo : ''}` : source.titulo}<span className="ml-2 text-xs font-normal text-[#bfcbda]">{source.archivo_pdf ?? 'PDF'} {source.paginas_pdf.length > 0 && `p. ${source.paginas_pdf.join(', ')}`}{source.articulo && ` · parte ${source.parte}/${source.total_partes}`}</span>
               </summary>
               {source.extracts?.length ? <div className="space-y-2 border-t border-[#344459] bg-[#101c30] px-4 py-3 text-sm leading-6">
                 <p className="font-medium text-[#f9f8f6]">Pasajes citados</p>

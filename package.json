@@ -13,6 +13,7 @@
     "juridica:buscar": "node scripts/buscar-juridico.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-agent-runtime": "^3.1185.0",
     "@next/env": "^16.4.1",
     "lucide-react": "^0.468.0",
     "next": "^16.0.0",

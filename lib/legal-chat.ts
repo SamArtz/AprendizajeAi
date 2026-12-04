@@ -1,7 +1,7 @@
 import { LEGAL_QUESTION_LIMIT } from './legal-limits';
 
 export type LegalSource = { id: string; articulo: string; parte: number; total_partes: number; texto: string; paginas_pdf: number[]; titulo?: string; archivo_pdf?: string | null; version?: string; extracts?: string[] };
-export type LegalReply = { answer: string; sources: LegalSource[]; generated: boolean; notice: string; version: string; retrievedCount?: number };
+export type LegalReply = { bedrockSessionId?: string; answer: string; sources: LegalSource[]; generated: boolean; notice: string; version: string; retrievedCount?: number };
 export function canGenerateLegalAnswer(approved: boolean, testMode = process.env.CHAT_JURIDICO_PRUEBA_IA) {
   return approved || testMode === 'true';
 }

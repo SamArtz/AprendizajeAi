@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { answerWithBedrock, BedrockChatError } from '../../../lib/bedrock-chat';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '../../../lib/auth';
 import { getPool } from '../../../lib/db';
 import { LEGAL_QUESTION_LIMIT } from '../../../lib/legal-limits';
 import { checkOrigin, isRateLimited } from '../../../lib/auth-request';
-import {
-  canGenerateLegalAnswer, readLegalQuery, generateLegalAnswer, buildDocumentaryAnswer,
-  legalConversationId, legalProviderNotice, LegalProviderError, type LegalReply, type LegalSource,
-} from '../../../lib/legal-chat';
-import { searchLegalCorpus, splitLegalQuestion } from '../../../scripts/busqueda-juridica.mjs';
+import { legalConversationId, readLegalQuery } from '../../../lib/legal-chat';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -58,77 +55,6 @@ export async function DELETE(request: Request) {
   }
 }
 
-type Match = LegalSource & { tipo?: string; habilitada_consultas: boolean; notas?: unknown };
-
-async function answerQuestion(question: string, previousQuestions: string[], documentId?: string): Promise<LegalReply> {
-  const pool = getPool();
-  const lastQuestion = previousQuestions.at(-1);
-  const contextual = lastQuestion && /^(?:¿\s*)?(?:y\b|entonces\b|en ese caso\b)/iu.test(question);
-  const searchText = contextual && !/\bart(?:[íi]culos?|\.)?\s*\d/iu.test(lastQuestion)
-    ? `${question} ${lastQuestion}` : question;
-  const topics = splitLegalQuestion(question);
-  const result = await searchLegalCorpus(pool, searchText, documentId, topics);
-  const matches: Match[] = result.matches;
-  const { ambiguous, missingReferences, truncated } = result;
-
-  const sources = matches.map(({ id, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }) => (
-    { id: `${version ?? ''}:${id}`, articulo, parte, total_partes, texto, paginas_pdf, titulo, archivo_pdf, version }
-  ));
-  const base = { sources, generated: false, version: sources[0]?.version ?? '', retrievedCount: sources.length };
-  const gaps = [
-    missingReferences.length ? `Artículos no recuperados: ${missingReferences.join(', ')}.` : '',
-    truncated ? 'La selección no contiene todos los fragmentos de los artículos solicitados.' : '',
-  ].filter(Boolean).join(' ');
-  const withGaps = (notice: string) => [notice, gaps].filter(Boolean).join(' ');
-
-  function documentaryReply() {
-    const { answer, sources: citedSources } = buildDocumentaryAnswer(topics, sources);
-    return { answer, sources: citedSources };
-  }
-
-  if (!sources.length) return {
-    ...base, answer: 'No encontré fragmentos que respalden una respuesta. Prueba con un término más específico o menciona la ley junto al número de artículo.',
-    notice: withGaps('La ausencia de coincidencias no significa que no exista una norma.'),
-  };
-  if (ambiguous) return {
-    ...base, answer: 'Encontré ese número de artículo en más de una ley. Puedes precisar el nombre de la ley o el tema en tu próxima pregunta.',
-    notice: 'Los fragmentos están identificados por documento.',
-  };
-  if (result.missingProtection) return {
-    ...base, ...documentaryReply(),
-    notice: withGaps('Falta el artículo 113 del Código de Trabajo para determinar el efecto del despido durante el embarazo.'),
-  };
-  if (matches.every(match => match.tipo === 'antecedente')) return {
-    ...base, answer: 'Estos fragmentos pertenecen a un antecedente del Decreto 498, derogado por el artículo 61 del Decreto 426.',
-    notice: 'Consulta documental histórica.',
-  };
-  const eligible = matches.filter(match => match.tipo !== 'antecedente' && canGenerateLegalAnswer(match.habilitada_consultas));
-  if (!eligible.length) return {
-    ...base, ...documentaryReply(),
-    notice: withGaps('Modo documental: no se envió información a OpenAI.'),
-  };
-  if (!process.env.OPENAI_API_KEY) return {
-    ...base, ...documentaryReply(),
-    notice: withGaps('Consulta documental. Falta configurar OPENAI_API_KEY para generar una explicación.'),
-  };
-  const eligibleIds = new Set(eligible.map(match => `${match.version ?? ''}:${match.id}`));
-  const notes = [...new Map(eligible.map(match => [match.version, { documento: match.titulo, notas: match.notas }])).values()];
-  try {
-    const generated = await generateLegalAnswer(question, sources.filter(source => eligibleIds.has(source.id)), notes, fetch, previousQuestions, { topics, missingReferences, truncated });
-    return {
-      ...base, answer: generated.answer, sources: generated.sources, generated: true,
-      notice: withGaps(generated.insufficient ? 'La respuesta contiene puntos pendientes.' : 'Explicación documental. Vigencia pendiente de verificar.'),
-    };
-  } catch (error) {
-    const diagnostic = legalProviderNotice(error);
-    console.error('Chat jurídico: fallo de proveedor', { code: diagnostic.code, status: error instanceof LegalProviderError ? error.status : undefined });
-    return {
-      ...base, ...documentaryReply(),
-      notice: withGaps(`Consulta documental. ${diagnostic.message}`),
-    };
-  }
-}
-
 export async function POST(request: Request) {
   if (!checkOrigin(request)) return json({ error: 'Origen no permitido.' }, 403);
   try {
@@ -136,24 +62,25 @@ export async function POST(request: Request) {
     const query = await readLegalQuery(request);
     if (!query) return json({ error: `Escribe una consulta válida de entre 3 y ${LEGAL_QUESTION_LIMIT} caracteres.` }, 400);
     const { question, documentId, conversationId } = query;
+    if (documentId) return json({ error: 'La base de Bedrock consulta el conjunto del piloto. Omite el filtro de documento.' }, 400);
     if (!user) {
       if (conversationId) return json({ error: 'Inicia sesión para continuar una conversación guardada.' }, 401);
       if (await isRateLimited('legal-chat-guest', 'public', 120)) {
         return json({ error: 'Se alcanzó el límite temporal de consultas públicas. Intenta de nuevo en unos minutos.' }, 429);
       }
-      return json(await answerQuestion(question, [], documentId));
+      return json(await answerWithBedrock(question));
     }
     const pool = getPool();
-    let previousQuestions: string[] = [];
+    let sessionId: string | undefined;
     if (conversationId) {
       const { rows } = await pool.query(
         'SELECT turnos FROM conversaciones_juridicas WHERE usuario_id=$1 AND id=$2', [user.id, conversationId],
       );
       if (!rows.length) return json({ error: 'Conversación no encontrada.' }, 404);
-      previousQuestions = rows[0].turnos.slice(-3).map((turn: { question: string }) => turn.question);
+      sessionId = rows[0].turnos.at(-1)?.reply?.bedrockSessionId;
     }
     if (await isRateLimited('legal-chat', String(user.id))) return json({ error: 'Llegaste al límite de 10 consultas por 15 minutos. Intenta más tarde.' }, 429);
-    const reply = await answerQuestion(question, previousQuestions, documentId);
+    const reply = await answerWithBedrock(question, sessionId);
     const id = conversationId ?? randomUUID();
     const turn = JSON.stringify([{ question, reply }]);
     const result = conversationId
@@ -167,7 +94,8 @@ export async function POST(request: Request) {
       );
     if (!result.rows.length) return json({ error: 'Conversación no encontrada.' }, 404);
     return json({ ...reply, conversation: { id, titulo: result.rows[0].titulo }, exchanges: result.rows[0].turnos });
-  } catch {
+  } catch (error) {
+    if (error instanceof BedrockChatError) return json({ error: error.message }, 502);
     return dbFailure();
   }
 }
