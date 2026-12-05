@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import { PanelLeft, ArrowUp, BookOpen, FileText, History, Layers, LoaderCircle, Plus, Scale, Trash2, X } from 'lucide-react';
@@ -23,16 +23,24 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [question, setQuestion] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [submittedQuestion, setSubmittedQuestion] = useState('');
+  const busy = Boolean(submittedQuestion);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<Panel>({ kind: 'library' });
   const transcript = useRef<HTMLDivElement>(null);
   const latestExchange = useRef<HTMLElement>(null);
-  const pending = useRef<HTMLParagraphElement>(null);
+  const pending = useRef<HTMLDivElement>(null);
   const scrollTarget = useRef<'latest' | 'pending' | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const controller = useRef<AbortController | null>(null);
+
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [question, busy]);
 
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
@@ -143,8 +151,8 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
     const request = new AbortController();
     controller.current = request;
     scrollTarget.current = 'pending';
-    setQuestion(text);
-    setBusy(true);
+    setQuestion('');
+    setSubmittedQuestion(text);
     setError('');
     try {
       const response = await fetch('/api/chat-juridico', {
@@ -170,11 +178,14 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
       setQuestion('');
     } catch (e) {
       scrollTarget.current = null;
-      if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'No se pudo conectar.');
+      if (!request.signal.aborted) {
+        setQuestion(text);
+        setError(e instanceof Error ? e.message : 'No se pudo conectar.');
+      }
     } finally {
       controller.current = null;
       if (!request.signal.aborted) {
-        setBusy(false);
+        setSubmittedQuestion('');
       }
     }
   }
@@ -225,7 +236,7 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
               const latest = index === exchanges.length - 1;
               return <article key={`${conversationId}-${index}`} ref={latest ? latestExchange : undefined}
                 className={`space-y-3 ${latest ? styles.messageEnter : ''}`}>
-                <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-[#354e6b] px-4 py-3 text-sm leading-6 text-(--adaptia-off-white)">
+                <p className={styles.questionBubble}>
                   <span className="sr-only">Tu pregunta: </span>{exchange.question}
                 </p>
                 <div className="space-y-3 rounded-2xl border border-[#d0ddeb] bg-(--adaptia-off-white) p-5 shadow-sm shadow-stone-950/5 sm:p-7">
@@ -247,9 +258,12 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
                 </div>
               </article>;
             })}
-            {busy && <p ref={pending} role="status" className={`flex items-center gap-2 text-sm text-(--adaptia-off-white) ${styles.messageEnter}`}>
+            {busy && <div ref={pending} className={styles.messageEnter}>
+              <p className={styles.questionBubble}>{submittedQuestion}</p>
+              <p role="status" className={`flex items-center gap-2 text-sm text-(--adaptia-off-white) ${styles.messageEnter}`}>
               <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Buscando fuentes…
-            </p>}
+            </p>
+            </div>}
           </div>
         </div>
 
@@ -279,8 +293,8 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
                     event.preventDefault();
                     event.currentTarget.form?.requestSubmit();
                   }}
-                  disabled={busy || loadingConversation} rows={2} placeholder="Escribe una pregunta o indica un artículo…"
-                  className="min-h-12 min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-[17px] leading-7 text-black placeholder:text-black/75 focus:outline-none disabled:opacity-60" />
+                  disabled={busy || loadingConversation} rows={1} placeholder="Escribe una pregunta o indica un artículo…"
+                  className={`min-w-0 flex-1 resize-none rounded-md px-2 py-1 text-[17px] leading-7 text-black placeholder:text-black/75 focus:outline-none disabled:opacity-60 ${styles.questionInput}`} />
                 <button type="submit" disabled={busy || loadingConversation || question.trim().length < 3 || question.trim().length > LEGAL_QUESTION_LIMIT} aria-label="Enviar consulta" title="Enviar consulta (Enter)"
                   className="rounded-lg bg-[#254778] p-2.5 text-[#f9f8f6] hover:bg-[#172c4b] disabled:opacity-45">
                   <ArrowUp size={19} aria-hidden="true" />
