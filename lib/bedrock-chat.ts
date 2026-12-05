@@ -1,3 +1,4 @@
+import { answerPilotPrescription } from "./prescripcion-piloto";
 import { BedrockAgentRuntimeClient, RetrieveCommand } from '@aws-sdk/client-bedrock-agent-runtime';
 import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import type { LegalReply, LegalSource } from './legal-chat';
@@ -9,6 +10,8 @@ const runtime = new BedrockRuntimeClient(config);
 export class BedrockChatError extends Error {}
 
 export async function answerWithBedrock(question: string, history: string[] = []): Promise<LegalReply> {
+  const documentary = answerPilotPrescription(question);
+  if (documentary) return documentary;
   const knowledgeBaseId = process.env.BEDROCK_KNOWLEDGE_BASE_ID;
   const modelId = process.env.BEDROCK_MODEL_ARN;
   if (!knowledgeBaseId || !modelId) throw new BedrockChatError('Configura la base y el modelo de Bedrock en el servidor.');
