@@ -74,7 +74,8 @@ export async function answerWithBedrock(question: string, history: string[] = []
       if (resolveFormerName) topics.push('Artículo 61 del Decreto 426: derogación del Decreto 498');
     }
 
-    if (onlyDecree426 && /registros/iu.test(question) && /conserv|manteni|retenci/iu.test(question)) {
+    const recordsQuestion = onlyDecree426 && /registros/iu.test(question) && /conserv|manteni|retenci/iu.test(question);
+    if (recordsQuestion) {
       topics.unshift('Artículo 26 del Decreto 426: conservación de registros y entrega de información');
     }
 
@@ -129,7 +130,9 @@ export async function answerWithBedrock(question: string, history: string[] = []
     });
 
     // Draft once with the evidence from all searches so conclusions can be compared.
-    const pool = [...new Set(candidates.flat())].sort(compareSources);
+    const allSources = [...new Set(candidates.flat())].sort(compareSources);
+    const recordsSources = recordsQuestion ? allSources.filter(source => source.articulo === '26') : [];
+    const pool = recordsSources.length ? recordsSources : allSources;
     const missing = 'Bedrock no devolvió pasajes para esta consulta.';
     if (!pool.length) {
       return { answer: missing, generated: false, sources: [], version: '', notice: '' };
@@ -148,6 +151,15 @@ export async function answerWithBedrock(question: string, history: string[] = []
     const sources = pool.filter(source => ids.has(source.id));
     const verified = sources.length > 0 && sources.length === ids.size
       && typeof result?.respuesta === 'string' && Boolean(result.respuesta.trim());
+    if (!verified && recordsSources.length) {
+      const source = recordsSources[0];
+      const paragraph = source.texto.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
+      return {
+        answer: `### Texto recuperado del artículo 26\n\n> ${paragraph}\n\n[Fuente ${source.id}]`,
+        generated: false, sources: recordsSources, version: '',
+        notice: 'Pasaje recuperado directamente de Bedrock. Verifica la vigencia en el documento citado.',
+      };
+    }
     const references = sources.map(source => `[Fuente ${source.id}]`).join(' ');
     const summary = verified && typeof result.resumen === 'string' && result.resumen.trim()
       ? `\n\n### Resumen\n\n${result.resumen.trim()} ${references}` : '';
