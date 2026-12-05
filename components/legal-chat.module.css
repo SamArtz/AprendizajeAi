@@ -162,3 +162,24 @@
     min-height: 10.25rem;
   }
 }
+
+.fullFragment:not([open]) > summary > span:last-child,
+.fullFragment[open] > summary > span:first-child {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace :is(button, a, summary) {
+    transition-property: background-color, color, border-color, opacity, transform;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+  }
+
+  .workspace :is(button:not(:disabled), a, summary):active {
+    transform: translateY(1px);
+  }
+
+  .glassSidebar {
+    animation: message-enter 180ms ease-out both;
+  }
+}

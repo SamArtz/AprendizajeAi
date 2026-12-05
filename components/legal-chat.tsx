@@ -332,8 +332,11 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
                 {!source.extracts?.length && <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-sm leading-6">
                   {source.texto.slice(0, 700).replace(/\s+\S*$/, '')}…
                 </p>}
-                <details className="border-t border-[#344459] px-4 py-3">
-                  <summary className="cursor-pointer text-sm font-medium">Ver fragmento completo</summary>
+                <details className={`border-t border-[#344459] px-4 py-3 ${styles.disclosure} ${styles.fullFragment}`}>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    <span>Ver fragmento completo</span>
+                    <span>Reducir fragmento</span>
+                  </summary>
                   <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{source.texto}</p>
                 </details>
               </> :
