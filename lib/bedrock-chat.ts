@@ -1,3 +1,4 @@
+import { answerPilotLaundering } from "./lavado-piloto";
 import { answerPilotPrescription, calculatePilotPrescription } from "./prescripcion-piloto";
 import { BedrockAgentRuntimeClient, RetrieveCommand, type RetrievalFilter } from '@aws-sdk/client-bedrock-agent-runtime';
 import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
@@ -10,7 +11,7 @@ const runtime = new BedrockRuntimeClient(config);
 export class BedrockChatError extends Error {}
 
 export async function answerWithBedrock(question: string, history: string[] = []): Promise<LegalReply> {
-  const documentary = calculatePilotPrescription(question) ?? answerPilotPrescription(question);
+  const documentary = calculatePilotPrescription(question) ?? answerPilotPrescription(question) ?? answerPilotLaundering(question);
   if (documentary) return documentary;
   const knowledgeBaseId = process.env.BEDROCK_KNOWLEDGE_BASE_ID;
   const modelId = process.env.BEDROCK_MODEL_ARN;
