@@ -34,10 +34,24 @@ export async function answerWithBedrock(question: string, history: string[] = []
     const topics = [...new Set(parsed.filter((item): item is string => typeof item === 'string' && !!item.trim()).map(item => item.trim()))].slice(0, 4);
     if (!topics.length) throw new Error('Plan vacío');
 
-    const matches = await Promise.all(topics.map(text => retrieval.send(new RetrieveCommand({
-      knowledgeBaseId, retrievalQuery: { text },
-      retrievalConfiguration: { vectorSearchConfiguration: { numberOfResults: 16 } },
-    }), { abortSignal })));
+    const matches = await Promise.all(topics.map(async text => {
+      const article = /\bart(?:[íi]culo|\.)\s*(\d+(?:-[a-z])?)(?![\w-])/iu.exec(text)?.[1]
+        ?? (topics.length === 1 ? /\bart(?:[íi]culo|\.)\s*(\d+(?:-[a-z])?)(?![\w-])/iu.exec(question)?.[1] : undefined);
+      if (article) {
+        const exact = await retrieval.send(new RetrieveCommand({
+          knowledgeBaseId, retrievalQuery: { text },
+          retrievalConfiguration: { vectorSearchConfiguration: {
+            numberOfResults: 16,
+            filter: { equals: { key: 'articulo', value: article.toUpperCase() } },
+          } },
+        }), { abortSignal });
+        if (exact.retrievalResults?.some(match => match.content?.text?.trim())) return exact;
+      }
+      return retrieval.send(new RetrieveCommand({
+        knowledgeBaseId, retrievalQuery: { text },
+        retrievalConfiguration: { vectorSearchConfiguration: { numberOfResults: 16 } },
+      }), { abortSignal });
+    }));
 
     const index = new Map<string, LegalSource>();
     const candidates = matches.map(({ retrievalResults }) => {
@@ -52,7 +66,7 @@ export async function answerWithBedrock(question: string, history: string[] = []
         const articulo = String(metadata.articulo ?? '');
         const key = JSON.stringify([uri, pages, articulo, texto]);
         if (!index.has(key)) index.set(key, {
-          id: String(index.size + 1), articulo, parte: 1, total_partes: 1, texto, paginas_pdf: pages,
+          id: String(index.size + 1), articulo, parte: Number(metadata.parte) || 1, total_partes: Number(metadata.total_partes) || 1, texto, paginas_pdf: pages,
           titulo: uri.split('/').pop() || 'Documento recuperado',
         });
         sources.add(index.get(key)!);
@@ -104,5 +118,6 @@ export async function answerWithBedrock(question: string, history: string[] = []
 function compareSources(a: LegalSource, b: LegalSource) {
   return (a.titulo ?? '').localeCompare(b.titulo ?? '', 'es')
     || (a.paginas_pdf[0] ?? Infinity) - (b.paginas_pdf[0] ?? Infinity)
-    || a.articulo.localeCompare(b.articulo, 'es', { numeric: true });
+    || a.articulo.localeCompare(b.articulo, 'es', { numeric: true })
+    || a.parte - b.parte;
 }
