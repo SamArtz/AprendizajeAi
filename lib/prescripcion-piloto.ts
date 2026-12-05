@@ -1,4 +1,4 @@
-import sources from './prescripcion-piloto.json';
+import sources from './prescripcion-fuentes.json';
 import type { LegalReply } from './legal-chat';
 
 export function answerPilotPrescription(question: string): LegalReply | undefined {
