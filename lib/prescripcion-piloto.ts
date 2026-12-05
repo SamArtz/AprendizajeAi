@@ -37,3 +37,55 @@ Según el artículo 618, la prescripción se interrumpe por:
     notice: 'Consulta documental basada en la edición del Código de Trabajo del piloto. Verifica su vigencia para el caso concreto.',
   };
 }
+
+const months = 'enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ');
+const dayMs = 86_400_000;
+const dateFormat = new Intl.DateTimeFormat('es-SV', { dateStyle: 'long', timeZone: 'UTC' });
+const datePattern = '(\\d{1,2}) de (' + months.join('|') + ')(?: de (\\d{4}))?';
+
+function calendarDate(day: string, month: string, year: string): number | undefined {
+  const index = months.indexOf(month.toLowerCase());
+  const time = Date.UTC(Number(year), index, Number(day));
+  const date = new Date(time);
+  if (date.getUTCFullYear() === Number(year) && date.getUTCMonth() === index && date.getUTCDate() === Number(day)) return time;
+}
+
+export function calculatePilotPrescription(question: string): LegalReply | undefined {
+  const pattern = new RegExp(
+    '^Para este caso hipot[eé]tico, me despidieron el ' + datePattern
+    + '\\. Los salarios pendientes deb[ií]an pagarse el ' + datePattern
+    + ' y las vacaciones el ' + datePattern
+    + '\\. No present[eé] demanda, el empleador no reconoci[oó] la deuda y no hubo fuerza mayor ni caso fortuito\\.'
+    + ' Al ' + datePattern
+    + ', [¿]?qu[eé] reclamos seguir[ií]an a tiempo seg[uú]n los art[ií]culos 610, 613 y 618\\? Explica el c[aá]lculo por separado y cita las fuentes\\.?$', 'iu',
+  );
+  const match = pattern.exec(question.trim());
+  if (!match) return;
+  const [, dismissalDay, dismissalMonth, dismissalYear, wageDay, wageMonth, wageYear,
+    vacationDay, vacationMonth, vacationYear, cutoffDay, cutoffMonth, cutoffYear] = match;
+  const missingYear = (month: string, year?: string) => year
+    ?? (month.toLowerCase() === dismissalMonth.toLowerCase() ? dismissalYear : undefined);
+  const starts = [
+    dismissalYear && calendarDate(dismissalDay, dismissalMonth, dismissalYear),
+    calendarDate(wageDay, wageMonth, missingYear(wageMonth, wageYear) ?? ''),
+    calendarDate(vacationDay, vacationMonth, missingYear(vacationMonth, vacationYear) ?? ''),
+  ];
+  const cutoff = cutoffYear && calendarDate(cutoffDay, cutoffMonth, cutoffYear);
+  if (!cutoff || starts.some(start => typeof start !== 'number' || start > cutoff)) return;
+  const claims = [
+    { label: 'Indemnización por despido de hecho', days: 60, reference: '[Fuente 1]' },
+    { label: 'Salarios pendientes', days: 180, reference: '[Fuente 2]' },
+    { label: 'Vacaciones', days: 180, reference: '[Fuente 2]' },
+  ];
+  const lines = claims.map(({ label, days, reference }, index) => {
+    const start = Number(starts[index]);
+    const elapsed = (cutoff - start) / dayMs;
+    const status = elapsed > days ? 'plazo transcurrido' : elapsed === days ? 'último día del cómputo calendario' : 'dentro del plazo';
+    return `- **${label}.** ${dateFormat.format(start)} + ${days} días = **${dateFormat.format(start + days * dayMs)}**. Han transcurrido ${elapsed} días: ${status}. ${reference}`;
+  });
+  return {
+    answer: `### Resultado al ${dateFormat.format(cutoff)}\n\n${lines.join('\n')}\n\nSegún los hechos del supuesto, no ocurrió ninguna de las causas de interrupción del artículo 618. [Fuente 3]`,
+    sources, generated: false, version: '2026-09-24',
+    notice: 'Cómputo en días calendario para el supuesto indicado. Verifica la vigencia y las reglas aplicables al caso concreto.',
+  };
+}
