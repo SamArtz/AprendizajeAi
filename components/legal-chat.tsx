@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
-import { PanelLeft, ArrowUp, BookOpen, FileText, History, Layers, LoaderCircle, Plus, Scale, Trash2, X } from 'lucide-react';
+import { PanelLeft, ArrowUp, BookOpen, FileText, History, Layers, Plus, Scale, Trash2, X } from 'lucide-react';
 import type { LegalReply } from '../lib/legal-chat';
 import { LEGAL_QUESTION_LIMIT } from '../lib/legal-limits';
 import AuthNav from './auth-nav';
@@ -25,6 +25,7 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [submittedQuestion, setSubmittedQuestion] = useState('');
   const busy = Boolean(submittedQuestion);
+  const [longWait, setLongWait] = useState(false);
   const [error, setError] = useState('');
   const [panel, setPanel] = useState<Panel>({ kind: 'library' });
   const transcript = useRef<HTMLDivElement>(null);
@@ -34,6 +35,12 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = window.setTimeout(() => setLongWait(true), 4500);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
 
   useLayoutEffect(() => {
     const field = input.current;
@@ -152,6 +159,7 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
     controller.current = request;
     scrollTarget.current = 'pending';
     setQuestion('');
+    setLongWait(false);
     setSubmittedQuestion(text);
     setError('');
     try {
@@ -260,9 +268,10 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
             })}
             {busy && <div ref={pending} className={styles.messageEnter}>
               <p className={styles.questionBubble}>{submittedQuestion}</p>
-              <p role="status" className={`flex items-center gap-2 text-sm text-(--adaptia-off-white) ${styles.messageEnter}`}>
-              <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />Buscando fuentes…
-            </p>
+              <p role="status" className={styles.waitingStatus} data-long-wait={longWait}>
+                <span className={styles.waitingDots} aria-hidden="true"><i /><i /><i /></span>
+                {longWait ? 'Sigo preparando la respuesta…' : 'Buscando fuentes…'}
+              </p>
             </div>}
           </div>
         </div>

@@ -204,3 +204,52 @@
   font-size: .875rem;
   line-height: 1.5rem;
 }
+
+.waitingStatus {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  width: fit-content;
+  margin-block-start: 1rem;
+  padding: .65rem .9rem;
+  border: 1px solid var(--adaptia-line);
+  border-radius: .85rem;
+  background: #192a40;
+  color: var(--adaptia-off-white);
+  font-size: .875rem;
+}
+
+.waitingDots {
+  display: inline-flex;
+  gap: .25rem;
+}
+
+.waitingDots i {
+  width: .3rem;
+  height: .3rem;
+  border-radius: 50%;
+  background: #a9c7eb;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .waitingDots i {
+    animation: waiting-dot 1.4s ease-in-out infinite;
+  }
+
+  .waitingDots i:nth-child(2) { animation-delay: .15s; }
+  .waitingDots i:nth-child(3) { animation-delay: .3s; }
+
+  .waitingStatus[data-long-wait="true"] .waitingDots i {
+    animation-name: waiting-wave;
+  }
+}
+
+@keyframes waiting-dot {
+  0%, 65%, 100% { opacity: .42; }
+  30% { opacity: 1; }
+}
+
+@keyframes waiting-wave {
+  0%, 65%, 100% { opacity: .42; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-.2rem); }
+}
