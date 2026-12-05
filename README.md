@@ -99,3 +99,24 @@ Si registro/login devuelve 403 Origen no permitido: APP_URL, si está definida, 
 
 ## Orden introductorio del nivel Básico
 La ruta comienza con Anatomía y Estructura del Prompt, Privacidad y Reglas de Seguridad Básicas, Buscadores Tradicionales vs. IA Generativa y, en cuarto lugar, Fundamentos de Modelos Generativos (LLMs). Las demás lecciones mantienen su orden. La presentación se organiza en `lib/learning.ts`, sin cambiar IDs, teoría ni asociaciones de preguntas en PostgreSQL; no requiere SQL. Las aprobaciones de la secuencia anterior se conservan y el acceso exige completar todos los prerrequisitos de la secuencia actual.
+
+### Reindexar legislación en Bedrock
+
+Con Poppler instalado, genera un archivo de texto por artículo y su metadata de
+documento, páginas y secuencia:
+
+```bash
+node scripts/preparar-bedrock.mjs codigo-de-trabajo.pdf ./articulos-piloto
+```
+
+Coteja la extracción con el PDF antes de subirla, especialmente encabezados,
+reformas y páginas escaneadas. Aplica OCR previamente si el PDF carece de texto.
+Elige un prefijo S3 dedicado y crea un origen de datos que apunte a ese prefijo
+con estrategia de fragmentación **Ninguna**. Bedrock fija esa estrategia al
+crear el origen. Sincroniza y verifica que cada artículo sea un fragmento.
+Para reemplazar el índice anterior, prueba primero en una base separada o
+retira el origen del PDF cuando valides la nueva ingesta. Mantener ambos
+orígenes consultables puede devolver fragmentos antiguos y duplicados.
+
+El servidor usa `bedrock:Retrieve` sobre la base y `bedrock:InvokeModel`
+sobre el perfil y los modelos de destino autorizados para Converse.

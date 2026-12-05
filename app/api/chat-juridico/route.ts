@@ -71,16 +71,16 @@ export async function POST(request: Request) {
       return json(await answerWithBedrock(question));
     }
     const pool = getPool();
-    let sessionId: string | undefined;
+    let history: string[] = [];
     if (conversationId) {
       const { rows } = await pool.query(
         'SELECT turnos FROM conversaciones_juridicas WHERE usuario_id=$1 AND id=$2', [user.id, conversationId],
       );
       if (!rows.length) return json({ error: 'Conversación no encontrada.' }, 404);
-      sessionId = rows[0].turnos.at(-1)?.reply?.bedrockSessionId;
+      history = rows[0].turnos.slice(-4).map((turn: { question: string }) => turn.question);
     }
     if (await isRateLimited('legal-chat', String(user.id))) return json({ error: 'Llegaste al límite de 10 consultas por 15 minutos. Intenta más tarde.' }, 429);
-    const reply = await answerWithBedrock(question, sessionId);
+    const reply = await answerWithBedrock(question, history);
     const id = conversationId ?? randomUUID();
     const turn = JSON.stringify([{ question, reply }]);
     const result = conversationId

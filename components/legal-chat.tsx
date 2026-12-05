@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import ReactMarkdown from 'react-markdown';
 import { PanelLeft, ArrowUp, BookOpen, FileText, History, Layers, LoaderCircle, Plus, Scale, Trash2, X } from 'lucide-react';
 import type { LegalReply } from '../lib/legal-chat';
 import { LEGAL_QUESTION_LIMIT } from '../lib/legal-limits';
@@ -229,7 +230,9 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
                 </p>
                 <div className="space-y-3 rounded-2xl border border-[#d0ddeb] bg-(--adaptia-off-white) p-5 shadow-sm shadow-stone-950/5 sm:p-7">
                   <h2 className="text-sm font-semibold text-[#2a4364]">{exchange.reply.generated ? 'Explicación con IA' : 'Consulta documental'}</h2>
-                  <p className="whitespace-pre-wrap break-words text-[17px] leading-8 sm:text-lg">{exchange.reply.answer}</p>
+                  <div className="break-words text-[17px] leading-8 sm:text-lg [&_h3]:font-semibold [&_h3]:mt-4 [&_p]:my-2 [&_ol]:list-decimal [&_ul]:list-disc [&_li]:ml-6 [&_hr]:my-4">
+                    <ReactMarkdown skipHtml>{exchange.reply.answer.replace(/[ \t]*\([ \t]*\)(?=[ \t]*(?:[.,;:]|$))/gm, '')}</ReactMarkdown>
+                  </div>
                   <p className="text-xs leading-5 text-slate-600">{exchange.reply.notice}</p>
                   {exchange.reply.sources.length > 0 && <button
                     type="button"
@@ -319,13 +322,13 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
             <p className="text-xs leading-5 text-[#bfcbda]">Biblioteca pendiente de revisión. Verifica la vigencia de las normas antes de aplicarlas.</p>
             {panel.kind === 'sources' && panel.reply.sources.map(source => <details key={source.id} className={`rounded-xl border border-[#344459] bg-[#192a40] ${styles.disclosure}`}>
               <summary className="px-4 py-3 text-sm font-semibold text-[#f9f8f6]">
-                {source.articulo ? `Artículo ${source.articulo}${source.titulo ? ' · ' + source.titulo : ''}` : source.titulo}<span className="ml-2 text-xs font-normal text-[#bfcbda]">{source.archivo_pdf ?? 'PDF'} {source.paginas_pdf.length > 0 && `p. ${source.paginas_pdf.join(', ')}`}{source.articulo && ` · parte ${source.parte}/${source.total_partes}`}</span>
+                {/^\d+$/.test(source.id) && `Fuente ${source.id} · `}{source.articulo ? `Artículo ${source.articulo}${source.titulo ? ' · ' + source.titulo : ''}` : source.titulo}<span className="ml-2 text-xs font-normal text-[#bfcbda]">{source.archivo_pdf ?? 'PDF'} {source.paginas_pdf.length > 0 && `p. ${source.paginas_pdf.join(', ')}`}{source.articulo && ` · parte ${source.parte}/${source.total_partes}`}</span>
               </summary>
               {source.extracts?.length ? <div className="space-y-2 border-t border-[#344459] bg-[#101c30] px-4 py-3 text-sm leading-6">
                 <p className="font-medium text-[#f9f8f6]">Pasajes citados</p>
                 {source.extracts.map(extract => <blockquote key={extract} className="break-words border-l-2 border-[#bccfe5] pl-3">{extract}</blockquote>)}
               </div> : null}
-              <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-base leading-7">{source.texto}</p>
+              <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-base leading-7">{source.texto.replace(/([^\s])(?=Art(?:ículo|\.)\s*\d+\s*[.:-])/giu, '$1\n\n')}</p>
             </details>)}
           </>}
         </div>
