@@ -328,7 +328,16 @@ export default function LegalChat({ signedIn, documents }: { signedIn: boolean; 
                 <p className="font-medium text-[#f9f8f6]">Pasajes citados</p>
                 {source.extracts.map(extract => <blockquote key={extract} className="break-words border-l-2 border-[#bccfe5] pl-3">{extract}</blockquote>)}
               </div> : null}
-              <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-base leading-7">{source.texto.replace(/([^\s])(?=Art(?:ículo|\.)\s*\d+\s*[.:-])/giu, '$1\n\n')}</p>
+              {source.texto.length > 700 ? <>
+                {!source.extracts?.length && <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-sm leading-6">
+                  {source.texto.slice(0, 700).replace(/\s+\S*$/, '')}…
+                </p>}
+                <details className="border-t border-[#344459] px-4 py-3">
+                  <summary className="cursor-pointer text-sm font-medium">Ver fragmento completo</summary>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{source.texto}</p>
+                </details>
+              </> :
+              <p className="whitespace-pre-wrap break-words border-t border-[#344459] px-4 py-3 text-base leading-7">{source.texto.replace(/([^\s])(?=Art(?:ículo|\.)\s*\d+\s*[.:-])/giu, '$1\n\n')}</p>}
             </details>)}
           </>}
         </div>
