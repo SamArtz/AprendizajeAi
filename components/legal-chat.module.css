@@ -201,7 +201,7 @@
   color: var(--adaptia-off-white);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: .875rem;
+  font-size: .9375rem;
   line-height: 1.5rem;
 }
 
@@ -216,7 +216,7 @@
   border-radius: .85rem;
   background: #192a40;
   color: var(--adaptia-off-white);
-  font-size: .875rem;
+  font-size: .9375rem;
 }
 
 .waitingDots {
